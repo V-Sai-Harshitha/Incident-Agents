@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirming your request — Incident Platform</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 30px 16px; font-family: ui-sans-serif, system-ui, sans-serif; color: #e7edf7; background: radial-gradient(circle at 75% -20%, #172a4b 0, transparent 38%), #090d15; }
+  main { width: min(100%, 460px); background: #111827; border: 1px solid #263249; border-radius: 14px; padding: 26px; text-align: center; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { color: #b9c9df; font-size: 13px; line-height: 1.6; }
+  .error { color: #ff6b7a; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Confirming your email…</h1>
+  <p id="message">One moment.</p>
+</main>
+<script>
+(async () => {
+  const token = location.pathname.split('/').filter(Boolean).pop();
+  try {
+    const response = await fetch('/api/public/access-requests/verify/' + encodeURIComponent(token), { headers: { Accept: 'application/json' } });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Verification failed');
+    document.getElementById('title').textContent = 'Email confirmed';
+    document.getElementById('message').textContent = body.message || 'A platform administrator will now review your request.';
+  } catch (error) {
+    document.getElementById('title').textContent = 'Confirmation failed';
+    const msg = document.getElementById('message');
+    msg.textContent = error.message;
+    msg.className = 'error';
+  }
+})();
+</script>
+</body>
+</html>

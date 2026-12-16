@@ -1,0 +1,50 @@
+services:
+  mysql:
+    ports: !reset []
+  temporal:
+    ports: !reset []
+  temporal-ui:
+    ports: !reset []
+  loki:
+    ports: !reset []
+  prometheus:
+    ports: !reset []
+  mysqld-exporter:
+    ports: !reset []
+  incident-mcp:
+    ports: !reset []
+  incident-api:
+    ports: !reset []
+    environment:
+      # The gateway exposes /telemetry/frontend publicly.
+      TELEMETRY_TRUST_PROXY: "true"
+      TELEMETRY_REQUIRE_KEY: ${TELEMETRY_REQUIRE_KEY:-true}
+
+  mcp-gateway:
+    image: ${CADDY_IMAGE:-caddy:2.11.4-alpine}
+    restart: unless-stopped
+    environment:
+      MCP_DOMAIN: ${MCP_DOMAIN:?Set MCP_DOMAIN}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN}
+    ports:
+      - "${HTTP_BIND_ADDRESS:-0.0.0.0}:${HTTP_PUBLISHED_PORT:-80}:80"
+      - "${HTTPS_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PUBLISHED_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      incident-mcp:
+        condition: service_healthy
+      incident-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-check-certificate", "--quiet", "--output-document=/dev/null", "https://localhost/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  caddy_data:
+  caddy_config:

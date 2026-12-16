@@ -1,0 +1,192 @@
+.incident-ui {
+  --incident-bg: #f4f7fb;
+  --incident-surface: #ffffff;
+  --incident-text: #142033;
+  --incident-muted: #5b6b7f;
+  --incident-border: #d7e0ea;
+  --incident-accent: #0f6cbd;
+  --incident-danger: #b42318;
+  --incident-warning: #b54708;
+  --incident-success: #067647;
+  color: var(--incident-text);
+  background: var(--incident-bg);
+  border: 1px solid var(--incident-border);
+  border-radius: 16px;
+  padding: 1.25rem;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+
+.incident-ui--dark {
+  --incident-bg: #0f1720;
+  --incident-surface: #182231;
+  --incident-text: #e8eef7;
+  --incident-muted: #9aa8b8;
+  --incident-border: #2a3a4d;
+}
+
+.incident-ui__header,
+.incident-ui__details-header,
+.incident-ui__pagination,
+.incident-ui__list-item-top,
+.incident-ui__list-item-meta,
+.incident-ui__details-badges,
+.incident-ui__approval-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.incident-ui__header h1,
+.incident-ui__details-header h2,
+.incident-ui__section h3 {
+  margin: 0 0 0.35rem;
+}
+
+.incident-ui__header p,
+.incident-ui__details-header p,
+.incident-ui__state {
+  color: var(--incident-muted);
+}
+
+.incident-ui__stats,
+.incident-ui__meta-grid,
+.incident-ui__filters {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.incident-ui__stats {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.incident-ui__stats > div,
+.incident-ui__meta-grid > div,
+.incident-ui__list-item,
+.incident-ui__details {
+  background: var(--incident-surface);
+  border: 1px solid var(--incident-border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.incident-ui__stats span,
+.incident-ui__meta-grid span,
+.incident-ui__filters label {
+  display: block;
+  color: var(--incident-muted);
+  font-size: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+
+.incident-ui__stats strong,
+.incident-ui__meta-grid strong {
+  font-size: 1.15rem;
+}
+
+.incident-ui__filters {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+}
+
+.incident-ui__filters input,
+.incident-ui__filters select,
+.incident-ui__button {
+  width: 100%;
+  border: 1px solid var(--incident-border);
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+  background: var(--incident-surface);
+  color: var(--incident-text);
+}
+
+.incident-ui__button {
+  cursor: pointer;
+  background: var(--incident-accent);
+  color: #fff;
+  border-color: var(--incident-accent);
+  width: auto;
+}
+
+.incident-ui__button--secondary {
+  background: transparent;
+  color: var(--incident-text);
+}
+
+.incident-ui__layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.1fr);
+  gap: 1rem;
+}
+
+.incident-ui__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.incident-ui__list-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.incident-ui__list-item.is-active {
+  outline: 2px solid var(--incident-accent);
+}
+
+.incident-ui__list-item-meta {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  color: var(--incident-muted);
+  font-size: 0.85rem;
+  margin-top: 0.45rem;
+}
+
+.incident-ui__badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+  border: 1px solid var(--incident-border);
+}
+
+.incident-ui__badge--danger {
+  color: var(--incident-danger);
+  border-color: color-mix(in srgb, var(--incident-danger) 35%, white);
+}
+
+.incident-ui__badge--warning {
+  color: var(--incident-warning);
+}
+
+.incident-ui__badge--success {
+  color: var(--incident-success);
+}
+
+.incident-ui__section {
+  margin-top: 1rem;
+}
+
+.incident-ui__evidence pre,
+.incident-ui__section pre {
+  white-space: pre-wrap;
+  background: color-mix(in srgb, var(--incident-bg) 80%, black 2%);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow: auto;
+}
+
+.incident-ui__state--error {
+  color: var(--incident-danger);
+}
+
+@media (max-width: 900px) {
+  .incident-ui__layout {
+    grid-template-columns: 1fr;
+  }
+}

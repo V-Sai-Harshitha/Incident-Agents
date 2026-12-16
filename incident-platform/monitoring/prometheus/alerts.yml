@@ -1,0 +1,91 @@
+# Alert rules evaluated by Prometheus. Firing alerts become incidents: the
+# incident worker polls /api/v1/alerts (PROMETHEUS_ALERT_POLL_SECONDS).
+#
+# Labels used by the platform:
+#   severity     critical | high | warning | info  -> incident severity
+#   category     Database | Monitoring | Backend   -> report category
+#   application  a registered application id       -> incident owner (optional)
+#   service      component shown in the report
+
+groups:
+  - name: mysql
+    rules:
+      - alert: MySQLDown
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: Database
+          service: mysql
+        annotations:
+          summary: MySQL is not responding to the exporter
+          description: mysql_up has been 0 for at least 1 minute on {{ $labels.instance }}.
+
+      - alert: MySQLConnectionsNearLimit
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
+        for: 5m
+        labels:
+          severity: high
+          category: Database
+          service: mysql
+        annotations:
+          summary: MySQL connections are above 80% of max_connections
+          description: "{{ $value | humanizePercentage }} of max_connections are in use."
+
+      - alert: MySQLSlowQueries
+        expr: rate(mysql_global_status_slow_queries[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          category: Database
+          service: mysql
+        annotations:
+          summary: MySQL is logging slow queries
+          description: "{{ $value | humanize }} slow queries per second over 5 minutes. See the MySQL slow-query log in Loki ({job=\"mysql\", log_type=\"slow\"})."
+
+      - alert: MySQLDeadlocks
+        expr: increase(mysql_global_status_innodb_row_lock_waits[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+          category: Database
+          service: mysql
+        annotations:
+          summary: MySQL row lock waits are increasing
+          description: "{{ $value | humanize }} InnoDB row lock waits in 5 minutes."
+
+  - name: platform
+    rules:
+      - alert: ScrapeTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: high
+          category: Monitoring
+        annotations:
+          summary: Prometheus cannot scrape {{ $labels.job }}
+          description: Target {{ $labels.instance }} of job {{ $labels.job }} has been down for 2 minutes.
+
+      - alert: IncidentApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="incident-platform-api", status="5xx"}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="incident-platform-api"}[5m])), 1e-9) > 0.05
+        for: 5m
+        labels:
+          severity: high
+          category: Backend
+          service: incident-api
+        annotations:
+          summary: More than 5% of operator API requests are failing
+          description: "{{ $value | humanizePercentage }} of requests returned 5xx over 5 minutes."
+
+      - alert: IncidentPipelineFailing
+        expr: increase(incident_pipeline_duration_seconds_count{outcome="failure"}[15m]) > 3
+        for: 1m
+        labels:
+          severity: high
+          category: Monitoring
+          service: incident-worker
+        annotations:
+          summary: The incident analysis pipeline is failing repeatedly
+          description: "{{ $value | humanize }} failed analyses in 15 minutes."

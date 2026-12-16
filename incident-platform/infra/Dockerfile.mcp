@@ -1,0 +1,52 @@
+FROM python:3.12-slim-bookworm AS builder
+
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    VIRTUAL_ENV=/opt/venv
+
+RUN python -m venv "$VIRTUAL_ENV"
+ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+
+WORKDIR /build
+COPY agents/ ./agents/
+RUN pip install \
+    --default-timeout=300 \
+    --constraint ./agents/constraints-mcp.txt \
+    "./agents[mcp,mysql]"
+
+FROM python:3.12-slim-bookworm AS runtime
+
+LABEL org.opencontainers.image.title="Incident Agents MCP Server" \
+      org.opencontainers.image.description="MCP interface for the existing Temporal-backed Incident Agents"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    MCP_TRANSPORT=streamable-http \
+    MCP_SERVER_HOST=0.0.0.0 \
+    MCP_SERVER_PORT=8001 \
+    MCP_SERVER_PATH=/mcp \
+    MCP_ANALYZE_VIA_TEMPORAL=true \
+    TEMPORAL_ENDPOINT=host.docker.internal:7233 \
+    TEMPORAL_NAMESPACE=default \
+    TEMPORAL_TASK_QUEUE=incident-task-queue \
+    INCIDENT_REPORT_DIR=/app/reports
+
+RUN groupadd --system incident-agents \
+    && useradd --system --gid incident-agents --home-dir /app --create-home incident-agents \
+    && mkdir -p /app/reports \
+    && chown -R incident-agents:incident-agents /app
+
+COPY --from=builder /opt/venv /opt/venv
+
+WORKDIR /app
+USER incident-agents
+
+EXPOSE 8001
+STOPSIGNAL SIGTERM
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import os, socket; connection = socket.create_connection(('127.0.0.1', int(os.environ['MCP_SERVER_PORT'])), 3); connection.close()"]
+
+ENTRYPOINT ["incident-agents-mcp"]

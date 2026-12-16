@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  incident-platform:
+    name: Incident Platform tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: incident-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: incident-platform/requirements-*.txt
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Compile
+        run: python -m compileall -q agents api
+      - name: Unit and integration tests
+        run: python -m pytest -q
+      - name: MCP contract is up to date
+        run: PYTHONPATH=agents python -m incident_agents.mcp.schema_export --check schemas/mcp-tools.json
+      - name: Compose files are valid
+        run: |
+          docker compose --env-file .env.example -f infra/compose.yml config --quiet
+          docker compose --env-file .env.example -f infra/compose.yml -f infra/compose.aws.yml config --quiet
+
+  python-client:
+    name: Python client tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: clients/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[test]"
+      - run: python -m pytest -q
+
+  typescript-client:
+    name: TypeScript client tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: clients/typescript/package-lock.json
+      - name: Install platform for the live MCP test
+        working-directory: incident-platform
+        run: pip install -c agents/constraints-mcp.txt "./agents[mcp]"
+      - working-directory: clients/typescript
+        run: npm ci && npm run build
+      - working-directory: clients/typescript
+        run: INCIDENT_PLATFORM_PYTHON="$(command -v python)" npm test
+
+  images:
+    name: Build images
+    runs-on: ubuntu-24.04
+    needs: incident-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build platform images
+        working-directory: incident-platform
+        run: |
+          for image in api mcp worker; do
+            docker build -f infra/Dockerfile.$image -t incident-platform-$image:ci .
+          done

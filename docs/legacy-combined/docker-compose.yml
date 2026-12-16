@@ -1,0 +1,402 @@
+services:
+
+  ############################################################
+  # MYSQL
+  ############################################################
+
+  mysql:
+    image: mysql:8.4
+    container_name: mysql-db
+    restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-order_db}
+      MYSQL_USER: ${MYSQL_USER:-incident_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+
+    ports:
+      - "${MYSQL_BIND_ADDRESS:-127.0.0.1}:${MYSQL_PUBLISHED_PORT:-3307}:3306"
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./logs/mysql:/var/log/mysql
+
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+
+  ############################################################
+  # FASTAPI ORDER SERVICE
+  ############################################################
+
+  order-service:
+    image: ${ORDER_SERVICE_IMAGE:-incident-agents-order-service:v1}
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: order-service
+    restart: unless-stopped
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+
+    ports:
+      - "${API_BIND_ADDRESS:-0.0.0.0}:${API_PUBLISHED_PORT:-8000}:8000"
+
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-order_db}
+      MYSQL_USER: ${MYSQL_USER:-incident_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      TEMPORAL_ENDPOINT: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: incident-task-queue
+
+      LOKI_URL: http://loki:3100
+      PROMETHEUS_URL: http://prometheus:9090
+
+      INCIDENT_REPORT_DIR: /app/reports
+      MCP_SERVER_URL: http://incident-mcp:8001/mcp
+      MCP_CLIENT_TIMEOUT_SECONDS: ${MCP_CLIENT_TIMEOUT_SECONDS:-180}
+      APPROVAL_TIMEOUT_MINUTES: ${APPROVAL_TIMEOUT_MINUTES:-30}
+      APPLICATION_SERVICE_NAME: ${APPLICATION_SERVICE_NAME:-order-service}
+      APPLICATION_ENVIRONMENT: ${APPLICATION_ENVIRONMENT:-development}
+      APPLICATION_LOG_FILE: ${APPLICATION_LOG_FILE:-/app/logs/application.log}
+      ENABLE_TEST_FAILURE: ${ENABLE_TEST_FAILURE:-false}
+      FRONTEND_ALLOWED_ORIGINS: ${FRONTEND_ALLOWED_ORIGINS:-}
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+      temporal:
+        condition: service_healthy
+
+      incident-mcp:
+        condition: service_healthy
+
+    volumes:
+      - ./app:/app/app
+      - ./reports:/app/reports
+      - ./logs:/app/logs
+
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  ############################################################
+  # INCIDENT AGENT WORKER
+  ############################################################
+
+  incident-worker:
+    image: ${INCIDENT_WORKER_IMAGE:-incident-agents-worker:v1}
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: incident-worker
+
+    restart: unless-stopped
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      TEMPORAL_ENDPOINT: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: incident-task-queue
+
+      LOKI_URL: http://loki:3100
+      PROMETHEUS_URL: http://prometheus:9090
+
+      INCIDENT_REPORT_DIR: /app/reports
+      INCIDENT_SOURCE_ROOTS: /app/app:/app/tests
+      INCIDENT_LLM_ENABLED: ${INCIDENT_LLM_ENABLED:-false}
+      INCIDENT_LLM_MODEL: ${INCIDENT_LLM_MODEL:-google:gemini-2.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GITHUB_ENABLED: ${GITHUB_ENABLED:-false}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
+      GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+      GITHUB_LOOKBACK_MINUTES: ${GITHUB_LOOKBACK_MINUTES:-60}
+
+    command:
+      - python
+      - -m
+      - incident_agents.temporal.worker
+
+    depends_on:
+      temporal:
+        condition: service_healthy
+
+      loki:
+        condition: service_healthy
+
+      prometheus:
+        condition: service_healthy
+
+    volumes:
+      - ./app:/app/app:ro
+      - ./tests:/app/tests:ro
+      - ./reports:/app/reports
+      - ./logs:/app/logs:ro
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import asyncio, os; from temporalio.client import Client; asyncio.run(Client.connect(os.environ['TEMPORAL_ENDPOINT'], namespace=os.environ['TEMPORAL_NAMESPACE']))"
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  incident-mcp:
+    image: ${MCP_SERVER_IMAGE:-incident-agents-mcp:v1}
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    container_name: incident-mcp
+    restart: unless-stopped
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      MCP_TRANSPORT: streamable-http
+      MCP_SERVER_HOST: 0.0.0.0
+      MCP_SERVER_PORT: 8001
+      MCP_SERVER_PATH: /mcp
+      MCP_ANALYZE_VIA_TEMPORAL: "true"
+      APPROVAL_TIMEOUT_MINUTES: ${APPROVAL_TIMEOUT_MINUTES:-30}
+      TEMPORAL_ENDPOINT: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: incident-task-queue
+      LOKI_URL: http://loki:3100
+      PROMETHEUS_URL: http://prometheus:9090
+      INCIDENT_REPORT_DIR: /app/reports
+      INCIDENT_SOURCE_ROOTS: /app/app:/app/tests
+      INCIDENT_LLM_ENABLED: ${INCIDENT_LLM_ENABLED:-false}
+      INCIDENT_LLM_MODEL: ${INCIDENT_LLM_MODEL:-google:gemini-2.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GITHUB_ENABLED: ${GITHUB_ENABLED:-false}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
+      GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+      GITHUB_LOOKBACK_MINUTES: ${GITHUB_LOOKBACK_MINUTES:-60}
+    ports:
+      - "${MCP_BIND_ADDRESS:-127.0.0.1}:${MCP_PUBLISHED_PORT:-8001}:8001"
+    depends_on:
+      temporal:
+        condition: service_healthy
+      incident-worker:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    volumes:
+      - ./app:/app/app:ro
+      - ./tests:/app/tests:ro
+
+
+  ############################################################
+  # PROMETHEUS
+  ############################################################
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+    restart: unless-stopped
+
+    ports:
+      - "${PROMETHEUS_BIND_ADDRESS:-127.0.0.1}:${PROMETHEUS_PUBLISHED_PORT:-9090}:9090"
+
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+
+  ############################################################
+  # LOKI
+  ############################################################
+
+  loki:
+    image: grafana/loki:2.9.8
+    container_name: loki
+    restart: unless-stopped
+
+    ports:
+      - "${LOKI_BIND_ADDRESS:-127.0.0.1}:${LOKI_PUBLISHED_PORT:-3100}:3100"
+
+    command:
+      - "-config.file=/etc/loki/config.yml"
+
+    volumes:
+      - ./monitoring/loki/config.yml:/etc/loki/config.yml:ro
+
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=/dev/null", "http://127.0.0.1:3100/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+
+  ############################################################
+  # PROMTAIL
+  ############################################################
+
+  promtail:
+    image: grafana/promtail:2.9.8
+    container_name: promtail
+    restart: unless-stopped
+
+    command:
+      - "-config.file=/etc/promtail/config.yml"
+
+    volumes:
+
+      # Read application logs
+      - ./logs:/app/logs:ro
+
+      # Promtail configuration
+      - ./monitoring/promtail/config.yml:/etc/promtail/config.yml:ro
+
+      # Position tracking
+      - promtail_positions:/tmp
+
+    depends_on:
+
+      loki:
+        condition: service_healthy
+
+
+  ############################################################
+  # MYSQL EXPORTER
+  ############################################################
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.15.1
+    container_name: mysqld-exporter
+    restart: unless-stopped
+
+    command:
+      - "--config.my-cnf=/cfg/.my.cnf"
+      - "--no-collect.slave_status"
+
+    configs:
+      - source: mysql_exporter_config
+        target: /cfg/.my.cnf
+        mode: 0444
+
+    ports:
+      - "${MYSQL_EXPORTER_BIND_ADDRESS:-127.0.0.1}:${MYSQL_EXPORTER_PUBLISHED_PORT:-9104}:9104"
+
+    depends_on:
+
+      mysql:
+        condition: service_healthy
+
+
+  ############################################################
+  # TEMPORAL
+  ############################################################
+
+  temporal:
+    image: temporalio/auto-setup:1.25
+    container_name: temporal
+    restart: unless-stopped
+
+    ports:
+      - "${TEMPORAL_BIND_ADDRESS:-127.0.0.1}:${TEMPORAL_PUBLISHED_PORT:-7233}:7233"
+
+    environment:
+
+      DB: mysql8
+
+      MYSQL_SEEDS: mysql
+
+      DB_PORT: 3306
+
+      MYSQL_USER: root
+
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+
+      DBNAME: temporal
+
+      VISIBILITY_DBNAME: temporal_visibility
+
+    depends_on:
+
+      mysql:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "tctl", "--address", "temporal:7233", "cluster", "health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+
+  ############################################################
+  # TEMPORAL UI
+  ############################################################
+
+  temporal-ui:
+    image: temporalio/ui:2.34.0
+    container_name: temporal-ui
+    restart: unless-stopped
+
+    ports:
+      - "${TEMPORAL_UI_BIND_ADDRESS:-127.0.0.1}:${TEMPORAL_UI_PUBLISHED_PORT:-8233}:8080"
+
+    environment:
+
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: ${TEMPORAL_CORS_ORIGINS:-http://localhost:8233}
+
+    depends_on:
+
+      temporal:
+        condition: service_healthy
+
+
+############################################################
+# NAMED VOLUMES
+############################################################
+
+volumes:
+
+  mysql_data:
+
+  promtail_positions:
+
+configs:
+  mysql_exporter_config:
+    content: |
+      [client]
+      user=${MYSQL_USER:-incident_app}
+      password=${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      host=mysql
+      port=3306

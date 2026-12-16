@@ -1,0 +1,5618 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "authentication": "Authorization: Bearer <application token>",
+  "contract_version": "1.2.0",
+  "resource_templates": [
+    {
+      "description": "Expose an owned incident report as an MCP resource.",
+      "mime_type": "text/plain",
+      "name": "incident_report_resource",
+      "uri_template": "incident://reports/{incident_id}"
+    }
+  ],
+  "title": "Incident Platform MCP contract",
+  "tools": [
+    {
+      "description": "Run the Component, Evidence, RAC, and Report agent pipeline and wait for the report.\n\n    A failure matching a recent incident from the same application (same\n    fingerprint within INCIDENT_DEDUPLICATE_WINDOW_SECONDS) returns that\n    incident's report with an increased ``occurrence_count`` instead of\n    starting a new analysis.",
+      "input_schema": {
+        "$defs": {
+          "EvidenceBundle": {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "source_health": {
+                "additionalProperties": true,
+                "title": "Source Health",
+                "type": "object"
+              },
+              "window_end": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window End"
+              },
+              "window_start": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window Start"
+              }
+            },
+            "title": "EvidenceBundle",
+            "type": "object"
+          },
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "action_set_version": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Action Set Version",
+            "type": "integer"
+          },
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EvidenceBundle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "logql": {
+            "default": "{job=~\".+\"}",
+            "title": "Logql",
+            "type": "string"
+          },
+          "promql_queries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promql Queries"
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "title": "analyze_incidentArguments",
+        "type": "object"
+      },
+      "name": "analyze_incident",
+      "output_schema": {
+        "$defs": {
+          "ApprovalState": {
+            "properties": {
+              "action_set_hash": {
+                "title": "Action Set Hash",
+                "type": "string"
+              },
+              "action_set_version": {
+                "title": "Action Set Version",
+                "type": "integer"
+              },
+              "approval_id": {
+                "title": "Approval Id",
+                "type": "string"
+              },
+              "decided_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Decided At"
+              },
+              "decided_by": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Decided By"
+              },
+              "expires_at": {
+                "title": "Expires At",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "rejection_reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rejection Reason"
+              },
+              "requested_at": {
+                "title": "Requested At",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "workflow_id": {
+                "title": "Workflow Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "approval_id",
+              "incident_id",
+              "workflow_id",
+              "action_set_version",
+              "action_set_hash",
+              "status",
+              "requested_at",
+              "expires_at"
+            ],
+            "title": "ApprovalState",
+            "type": "object"
+          },
+          "CollectionStatus": {
+            "description": "Outcome of one evidence source for one incident.",
+            "properties": {
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Detail"
+              },
+              "item_count": {
+                "default": 0,
+                "title": "Item Count",
+                "type": "integer"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "status"
+            ],
+            "title": "CollectionStatus",
+            "type": "object"
+          },
+          "ExecutedAction": {
+            "properties": {
+              "action_id": {
+                "title": "Action Id",
+                "type": "string"
+              },
+              "completed_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Completed At"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "started_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Started At"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action_id",
+              "status"
+            ],
+            "title": "ExecutedAction",
+            "type": "object"
+          },
+          "GitHubCommit": {
+            "description": "Represents a GitHub commit related to an incident.",
+            "properties": {
+              "author": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Author"
+              },
+              "author_email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Author Email"
+              },
+              "change_before_incident_minutes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Change Before Incident Minutes"
+              },
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "pull_requests": {
+                "items": {
+                  "$ref": "#/$defs/GitHubPullRequest"
+                },
+                "title": "Pull Requests",
+                "type": "array"
+              },
+              "repository": {
+                "title": "Repository",
+                "type": "string"
+              },
+              "sha": {
+                "title": "Sha",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "url": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Url"
+              }
+            },
+            "required": [
+              "repository",
+              "sha"
+            ],
+            "title": "GitHubCommit",
+            "type": "object"
+          },
+          "GitHubPullRequest": {
+            "description": "Represents a GitHub pull request related to an incident.",
+            "properties": {
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "merged_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Merged At"
+              },
+              "number": {
+                "title": "Number",
+                "type": "integer"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "title": {
+                "default": "",
+                "title": "Title",
+                "type": "string"
+              },
+              "url": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Url"
+              },
+              "user": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "User"
+              }
+            },
+            "required": [
+              "number"
+            ],
+            "title": "GitHubPullRequest",
+            "type": "object"
+          },
+          "GitHubSummary": {
+            "description": "Aggregated GitHub evidence for the incident report.",
+            "properties": {
+              "change_before_incident_minutes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Change Before Incident Minutes"
+              },
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "commit_count": {
+                "default": 0,
+                "title": "Commit Count",
+                "type": "integer"
+              },
+              "correlation": {
+                "default": "NONE",
+                "title": "Correlation",
+                "type": "string"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "most_relevant_commit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GitHubCommit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "most_relevant_pr": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GitHubPullRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "pull_request_count": {
+                "default": 0,
+                "title": "Pull Request Count",
+                "type": "integer"
+              },
+              "recent_changes_detected": {
+                "default": false,
+                "title": "Recent Changes Detected",
+                "type": "boolean"
+              }
+            },
+            "title": "GitHubSummary",
+            "type": "object"
+          },
+          "Hypothesis": {
+            "description": "A possible root cause inferred from limited evidence.\n\nHypotheses are never presented as facts: ``basis`` names the observed fact\nthat suggests the possibility, and nothing is fabricated.",
+            "properties": {
+              "basis": {
+                "default": "",
+                "title": "Basis",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "statement": {
+                "title": "Statement",
+                "type": "string"
+              }
+            },
+            "required": [
+              "statement"
+            ],
+            "title": "Hypothesis",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          },
+          "RecommendedAction": {
+            "properties": {
+              "action_id": {
+                "title": "Action Id",
+                "type": "string"
+              },
+              "action_type": {
+                "default": "MANUAL",
+                "title": "Action Type",
+                "type": "string"
+              },
+              "description": {
+                "title": "Description",
+                "type": "string"
+              },
+              "executable": {
+                "default": false,
+                "title": "Executable",
+                "type": "boolean"
+              },
+              "parameters": {
+                "additionalProperties": true,
+                "title": "Parameters",
+                "type": "object"
+              },
+              "risk": {
+                "default": "MEDIUM",
+                "title": "Risk",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action_id",
+              "title",
+              "description"
+            ],
+            "title": "RecommendedAction",
+            "type": "object"
+          },
+          "VerificationResult": {
+            "properties": {
+              "details": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Details",
+                "type": "array"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "verified_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Verified At"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "title": "VerificationResult",
+            "type": "object"
+          }
+        },
+        "description": "Final report generated by ReportAgent.",
+        "properties": {
+          "agent_results": {
+            "additionalProperties": true,
+            "title": "Agent Results",
+            "type": "object"
+          },
+          "analysis_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Analysis Limitations",
+            "type": "array"
+          },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Application Id"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ApprovalState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "approved_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved Actions",
+            "type": "array"
+          },
+          "business_impact": {
+            "default": "",
+            "title": "Business Impact",
+            "type": "string"
+          },
+          "category": {
+            "default": "Backend",
+            "title": "Category",
+            "type": "string"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "duplicate_incident_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicate Incident Ids",
+            "type": "array"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          },
+          "error_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Endpoint"
+          },
+          "error_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error File"
+          },
+          "error_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Function"
+          },
+          "error_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Layer"
+          },
+          "error_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Line"
+          },
+          "error_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Location"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Message"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Type"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_collection": {
+            "items": {
+              "$ref": "#/$defs/CollectionStatus"
+            },
+            "title": "Evidence Collection",
+            "type": "array"
+          },
+          "executed_actions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ExecutedAction"
+                }
+              ]
+            },
+            "title": "Executed Actions",
+            "type": "array"
+          },
+          "execution_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Error"
+          },
+          "execution_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Message"
+          },
+          "execution_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Status"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fingerprint"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "github": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GitHubSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/$defs/Hypothesis"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "incident_date": {
+            "default": "",
+            "title": "Incident Date",
+            "type": "string"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "incident_timestamp": {
+            "title": "Incident Timestamp",
+            "type": "string"
+          },
+          "incident_type": {
+            "title": "Incident Type",
+            "type": "string"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Evidence",
+            "type": "array"
+          },
+          "occurrence_count": {
+            "default": 1,
+            "title": "Occurrence Count",
+            "type": "integer"
+          },
+          "preventive_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Preventive Actions",
+            "type": "array"
+          },
+          "primary_evidence": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Primary Evidence",
+            "type": "array"
+          },
+          "raw_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Raw Error"
+          },
+          "recommended_actions": {
+            "items": {
+              "$ref": "#/$defs/RecommendedAction"
+            },
+            "title": "Recommended Actions",
+            "type": "array"
+          },
+          "recommended_commands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Commands",
+            "type": "array"
+          },
+          "recovery_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Actions",
+            "type": "array"
+          },
+          "related_frontend_events": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Related Frontend Events",
+            "type": "array"
+          },
+          "root_cause": {
+            "default": "",
+            "title": "Root Cause",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "supporting_findings": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Supporting Findings",
+            "type": "array"
+          },
+          "technical_explanation": {
+            "default": "",
+            "title": "Technical Explanation",
+            "type": "string"
+          },
+          "verification_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verification Actions",
+            "type": "array"
+          },
+          "verification_result": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/VerificationResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "workflow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workflow Id"
+          }
+        },
+        "required": [
+          "incident_id",
+          "generated_at",
+          "status",
+          "incident_type",
+          "component",
+          "severity",
+          "confidence",
+          "incident_timestamp"
+        ],
+        "title": "IncidentReport",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Run root-cause analysis with the existing RAC agent.",
+      "input_schema": {
+        "$defs": {
+          "ComponentFinding": {
+            "description": "Result produced by the Component Agent.",
+            "properties": {
+              "category": {
+                "default": "unknown",
+                "title": "Category",
+                "type": "string"
+              },
+              "component": {
+                "default": "Unknown",
+                "title": "Component",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "evidence_ids": {
+                "items": {
+                  "type": "integer"
+                },
+                "title": "Evidence Ids",
+                "type": "array"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "incident_type": {
+                "default": "No Current Incident Detected",
+                "title": "Incident Type",
+                "type": "string"
+              },
+              "severity": {
+                "default": "NONE",
+                "title": "Severity",
+                "type": "string"
+              }
+            },
+            "title": "ComponentFinding",
+            "type": "object"
+          },
+          "EvidenceFinding": {
+            "description": "Result produced by EvidenceAgent after correlating\nthe raw EvidenceBundle.\n\nIMPORTANT:\nThis is NOT the raw evidence bundle.\n\nEvidenceBundle:\n    Raw evidence collected from external sources.\n\nEvidenceFinding:\n    Evidence classified as primary, supporting,\n    stale, or unrelated.",
+            "properties": {
+              "correlation_seconds": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "title": "Correlation Seconds",
+                "type": "object"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "missing": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing",
+                "type": "array"
+              },
+              "primary": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Primary",
+                "type": "array"
+              },
+              "stale": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Stale",
+                "type": "array"
+              },
+              "supporting": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Supporting",
+                "type": "array"
+              },
+              "unrelated": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Unrelated",
+                "type": "array"
+              },
+              "validation": {
+                "default": "INSUFFICIENT",
+                "title": "Validation",
+                "type": "string"
+              }
+            },
+            "title": "EvidenceFinding",
+            "type": "object"
+          },
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "component": {
+            "$ref": "#/$defs/ComponentFinding"
+          },
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "evidence": {
+            "$ref": "#/$defs/EvidenceFinding"
+          }
+        },
+        "required": [
+          "event",
+          "component",
+          "evidence"
+        ],
+        "title": "analyze_root_causeArguments",
+        "type": "object"
+      },
+      "name": "analyze_root_cause",
+      "output_schema": {
+        "$defs": {
+          "Hypothesis": {
+            "description": "A possible root cause inferred from limited evidence.\n\nHypotheses are never presented as facts: ``basis`` names the observed fact\nthat suggests the possibility, and nothing is fabricated.",
+            "properties": {
+              "basis": {
+                "default": "",
+                "title": "Basis",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "statement": {
+                "title": "Statement",
+                "type": "string"
+              }
+            },
+            "required": [
+              "statement"
+            ],
+            "title": "Hypothesis",
+            "type": "object"
+          }
+        },
+        "description": "Result produced by the Root Cause Analysis Agent.",
+        "properties": {
+          "analysis_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Analysis Limitations",
+            "type": "array"
+          },
+          "business_impact": {
+            "default": "",
+            "title": "Business Impact",
+            "type": "string"
+          },
+          "component": {
+            "default": "Unknown",
+            "title": "Component",
+            "type": "string"
+          },
+          "confidence": {
+            "default": "LOW",
+            "title": "Confidence",
+            "type": "string"
+          },
+          "executed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Executed Actions",
+            "type": "array"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/$defs/Hypothesis"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "incident_type": {
+            "default": "No Current Incident Detected",
+            "title": "Incident Type",
+            "type": "string"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Evidence",
+            "type": "array"
+          },
+          "preventive_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Preventive Actions",
+            "type": "array"
+          },
+          "recommended_commands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Commands",
+            "type": "array"
+          },
+          "recovery_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Actions",
+            "type": "array"
+          },
+          "root_cause": {
+            "default": "",
+            "title": "Root Cause",
+            "type": "string"
+          },
+          "severity": {
+            "default": "NONE",
+            "title": "Severity",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "technical_explanation": {
+            "default": "",
+            "title": "Technical Explanation",
+            "type": "string"
+          },
+          "verification_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verification Actions",
+            "type": "array"
+          }
+        },
+        "title": "RACFinding",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Collect recent commits and pull requests from the caller's GitHub repository.\n\n    Uses the application's registered ``github_repository`` when set, otherwise\n    the platform-wide ``GITHUB_REPOSITORY``.",
+      "input_schema": {
+        "$defs": {
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "max_commits": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Max Commits",
+            "type": "integer"
+          },
+          "window_minutes": {
+            "anyOf": [
+              {
+                "maximum": 10080,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Window Minutes"
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "title": "collect_github_evidenceArguments",
+        "type": "object"
+      },
+      "name": "collect_github_evidence",
+      "output_schema": {
+        "$defs": {
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source_health": {
+            "additionalProperties": true,
+            "title": "Source Health",
+            "type": "object"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Window Start"
+          }
+        },
+        "title": "EvidenceBundle",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Collect and correlate evidence with the existing packaged agents.",
+      "input_schema": {
+        "$defs": {
+          "EvidenceBundle": {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "source_health": {
+                "additionalProperties": true,
+                "title": "Source Health",
+                "type": "object"
+              },
+              "window_end": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window End"
+              },
+              "window_start": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window Start"
+              }
+            },
+            "title": "EvidenceBundle",
+            "type": "object"
+          },
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EvidenceBundle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "logql": {
+            "default": "{job=~\".+\"}",
+            "title": "Logql",
+            "type": "string"
+          },
+          "promql_queries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promql Queries"
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "title": "collect_incident_evidenceArguments",
+        "type": "object"
+      },
+      "name": "collect_incident_evidence",
+      "output_schema": {
+        "$defs": {
+          "ComponentFinding": {
+            "description": "Result produced by the Component Agent.",
+            "properties": {
+              "category": {
+                "default": "unknown",
+                "title": "Category",
+                "type": "string"
+              },
+              "component": {
+                "default": "Unknown",
+                "title": "Component",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "evidence_ids": {
+                "items": {
+                  "type": "integer"
+                },
+                "title": "Evidence Ids",
+                "type": "array"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "incident_type": {
+                "default": "No Current Incident Detected",
+                "title": "Incident Type",
+                "type": "string"
+              },
+              "severity": {
+                "default": "NONE",
+                "title": "Severity",
+                "type": "string"
+              }
+            },
+            "title": "ComponentFinding",
+            "type": "object"
+          },
+          "EvidenceBundle": {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "source_health": {
+                "additionalProperties": true,
+                "title": "Source Health",
+                "type": "object"
+              },
+              "window_end": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window End"
+              },
+              "window_start": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window Start"
+              }
+            },
+            "title": "EvidenceBundle",
+            "type": "object"
+          },
+          "EvidenceFinding": {
+            "description": "Result produced by EvidenceAgent after correlating\nthe raw EvidenceBundle.\n\nIMPORTANT:\nThis is NOT the raw evidence bundle.\n\nEvidenceBundle:\n    Raw evidence collected from external sources.\n\nEvidenceFinding:\n    Evidence classified as primary, supporting,\n    stale, or unrelated.",
+            "properties": {
+              "correlation_seconds": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "title": "Correlation Seconds",
+                "type": "object"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "missing": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing",
+                "type": "array"
+              },
+              "primary": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Primary",
+                "type": "array"
+              },
+              "stale": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Stale",
+                "type": "array"
+              },
+              "supporting": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Supporting",
+                "type": "array"
+              },
+              "unrelated": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Unrelated",
+                "type": "array"
+              },
+              "validation": {
+                "default": "INSUFFICIENT",
+                "title": "Validation",
+                "type": "string"
+              }
+            },
+            "title": "EvidenceFinding",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "bundle": {
+            "$ref": "#/$defs/EvidenceBundle"
+          },
+          "component": {
+            "$ref": "#/$defs/ComponentFinding"
+          },
+          "evidence": {
+            "$ref": "#/$defs/EvidenceFinding"
+          }
+        },
+        "required": [
+          "bundle",
+          "component",
+          "evidence"
+        ],
+        "title": "CollectedIncidentEvidence",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Generate an incident report with the existing report agent.",
+      "input_schema": {
+        "$defs": {
+          "ComponentFinding": {
+            "description": "Result produced by the Component Agent.",
+            "properties": {
+              "category": {
+                "default": "unknown",
+                "title": "Category",
+                "type": "string"
+              },
+              "component": {
+                "default": "Unknown",
+                "title": "Component",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "evidence_ids": {
+                "items": {
+                  "type": "integer"
+                },
+                "title": "Evidence Ids",
+                "type": "array"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "incident_type": {
+                "default": "No Current Incident Detected",
+                "title": "Incident Type",
+                "type": "string"
+              },
+              "severity": {
+                "default": "NONE",
+                "title": "Severity",
+                "type": "string"
+              }
+            },
+            "title": "ComponentFinding",
+            "type": "object"
+          },
+          "EvidenceFinding": {
+            "description": "Result produced by EvidenceAgent after correlating\nthe raw EvidenceBundle.\n\nIMPORTANT:\nThis is NOT the raw evidence bundle.\n\nEvidenceBundle:\n    Raw evidence collected from external sources.\n\nEvidenceFinding:\n    Evidence classified as primary, supporting,\n    stale, or unrelated.",
+            "properties": {
+              "correlation_seconds": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "title": "Correlation Seconds",
+                "type": "object"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "missing": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing",
+                "type": "array"
+              },
+              "primary": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Primary",
+                "type": "array"
+              },
+              "stale": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Stale",
+                "type": "array"
+              },
+              "supporting": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Supporting",
+                "type": "array"
+              },
+              "unrelated": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Unrelated",
+                "type": "array"
+              },
+              "validation": {
+                "default": "INSUFFICIENT",
+                "title": "Validation",
+                "type": "string"
+              }
+            },
+            "title": "EvidenceFinding",
+            "type": "object"
+          },
+          "Hypothesis": {
+            "description": "A possible root cause inferred from limited evidence.\n\nHypotheses are never presented as facts: ``basis`` names the observed fact\nthat suggests the possibility, and nothing is fabricated.",
+            "properties": {
+              "basis": {
+                "default": "",
+                "title": "Basis",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "statement": {
+                "title": "Statement",
+                "type": "string"
+              }
+            },
+            "required": [
+              "statement"
+            ],
+            "title": "Hypothesis",
+            "type": "object"
+          },
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          },
+          "RACFinding": {
+            "description": "Result produced by the Root Cause Analysis Agent.",
+            "properties": {
+              "analysis_limitations": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Analysis Limitations",
+                "type": "array"
+              },
+              "business_impact": {
+                "default": "",
+                "title": "Business Impact",
+                "type": "string"
+              },
+              "component": {
+                "default": "Unknown",
+                "title": "Component",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "executed_actions": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Executed Actions",
+                "type": "array"
+              },
+              "hypotheses": {
+                "items": {
+                  "$ref": "#/$defs/Hypothesis"
+                },
+                "title": "Hypotheses",
+                "type": "array"
+              },
+              "incident_type": {
+                "default": "No Current Incident Detected",
+                "title": "Incident Type",
+                "type": "string"
+              },
+              "missing_evidence": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Evidence",
+                "type": "array"
+              },
+              "preventive_actions": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Preventive Actions",
+                "type": "array"
+              },
+              "recommended_commands": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Recommended Commands",
+                "type": "array"
+              },
+              "recovery_actions": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Recovery Actions",
+                "type": "array"
+              },
+              "root_cause": {
+                "default": "",
+                "title": "Root Cause",
+                "type": "string"
+              },
+              "severity": {
+                "default": "NONE",
+                "title": "Severity",
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "title": "Summary",
+                "type": "string"
+              },
+              "technical_explanation": {
+                "default": "",
+                "title": "Technical Explanation",
+                "type": "string"
+              },
+              "verification_actions": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Verification Actions",
+                "type": "array"
+              }
+            },
+            "title": "RACFinding",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "component": {
+            "$ref": "#/$defs/ComponentFinding"
+          },
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "evidence": {
+            "$ref": "#/$defs/EvidenceFinding"
+          },
+          "rac": {
+            "$ref": "#/$defs/RACFinding"
+          }
+        },
+        "required": [
+          "event",
+          "component",
+          "evidence",
+          "rac"
+        ],
+        "title": "generate_incident_reportArguments",
+        "type": "object"
+      },
+      "name": "generate_incident_report",
+      "output_schema": {
+        "$defs": {
+          "ApprovalState": {
+            "properties": {
+              "action_set_hash": {
+                "title": "Action Set Hash",
+                "type": "string"
+              },
+              "action_set_version": {
+                "title": "Action Set Version",
+                "type": "integer"
+              },
+              "approval_id": {
+                "title": "Approval Id",
+                "type": "string"
+              },
+              "decided_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Decided At"
+              },
+              "decided_by": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Decided By"
+              },
+              "expires_at": {
+                "title": "Expires At",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "rejection_reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rejection Reason"
+              },
+              "requested_at": {
+                "title": "Requested At",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "workflow_id": {
+                "title": "Workflow Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "approval_id",
+              "incident_id",
+              "workflow_id",
+              "action_set_version",
+              "action_set_hash",
+              "status",
+              "requested_at",
+              "expires_at"
+            ],
+            "title": "ApprovalState",
+            "type": "object"
+          },
+          "CollectionStatus": {
+            "description": "Outcome of one evidence source for one incident.",
+            "properties": {
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Detail"
+              },
+              "item_count": {
+                "default": 0,
+                "title": "Item Count",
+                "type": "integer"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "status"
+            ],
+            "title": "CollectionStatus",
+            "type": "object"
+          },
+          "ExecutedAction": {
+            "properties": {
+              "action_id": {
+                "title": "Action Id",
+                "type": "string"
+              },
+              "completed_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Completed At"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "started_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Started At"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action_id",
+              "status"
+            ],
+            "title": "ExecutedAction",
+            "type": "object"
+          },
+          "GitHubCommit": {
+            "description": "Represents a GitHub commit related to an incident.",
+            "properties": {
+              "author": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Author"
+              },
+              "author_email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Author Email"
+              },
+              "change_before_incident_minutes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Change Before Incident Minutes"
+              },
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "pull_requests": {
+                "items": {
+                  "$ref": "#/$defs/GitHubPullRequest"
+                },
+                "title": "Pull Requests",
+                "type": "array"
+              },
+              "repository": {
+                "title": "Repository",
+                "type": "string"
+              },
+              "sha": {
+                "title": "Sha",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "url": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Url"
+              }
+            },
+            "required": [
+              "repository",
+              "sha"
+            ],
+            "title": "GitHubCommit",
+            "type": "object"
+          },
+          "GitHubPullRequest": {
+            "description": "Represents a GitHub pull request related to an incident.",
+            "properties": {
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "merged_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Merged At"
+              },
+              "number": {
+                "title": "Number",
+                "type": "integer"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "title": {
+                "default": "",
+                "title": "Title",
+                "type": "string"
+              },
+              "url": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Url"
+              },
+              "user": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "User"
+              }
+            },
+            "required": [
+              "number"
+            ],
+            "title": "GitHubPullRequest",
+            "type": "object"
+          },
+          "GitHubSummary": {
+            "description": "Aggregated GitHub evidence for the incident report.",
+            "properties": {
+              "change_before_incident_minutes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Change Before Incident Minutes"
+              },
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "commit_count": {
+                "default": 0,
+                "title": "Commit Count",
+                "type": "integer"
+              },
+              "correlation": {
+                "default": "NONE",
+                "title": "Correlation",
+                "type": "string"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "most_relevant_commit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GitHubCommit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "most_relevant_pr": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GitHubPullRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "pull_request_count": {
+                "default": 0,
+                "title": "Pull Request Count",
+                "type": "integer"
+              },
+              "recent_changes_detected": {
+                "default": false,
+                "title": "Recent Changes Detected",
+                "type": "boolean"
+              }
+            },
+            "title": "GitHubSummary",
+            "type": "object"
+          },
+          "Hypothesis": {
+            "description": "A possible root cause inferred from limited evidence.\n\nHypotheses are never presented as facts: ``basis`` names the observed fact\nthat suggests the possibility, and nothing is fabricated.",
+            "properties": {
+              "basis": {
+                "default": "",
+                "title": "Basis",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "statement": {
+                "title": "Statement",
+                "type": "string"
+              }
+            },
+            "required": [
+              "statement"
+            ],
+            "title": "Hypothesis",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          },
+          "RecommendedAction": {
+            "properties": {
+              "action_id": {
+                "title": "Action Id",
+                "type": "string"
+              },
+              "action_type": {
+                "default": "MANUAL",
+                "title": "Action Type",
+                "type": "string"
+              },
+              "description": {
+                "title": "Description",
+                "type": "string"
+              },
+              "executable": {
+                "default": false,
+                "title": "Executable",
+                "type": "boolean"
+              },
+              "parameters": {
+                "additionalProperties": true,
+                "title": "Parameters",
+                "type": "object"
+              },
+              "risk": {
+                "default": "MEDIUM",
+                "title": "Risk",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action_id",
+              "title",
+              "description"
+            ],
+            "title": "RecommendedAction",
+            "type": "object"
+          },
+          "VerificationResult": {
+            "properties": {
+              "details": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Details",
+                "type": "array"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "verified_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Verified At"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "title": "VerificationResult",
+            "type": "object"
+          }
+        },
+        "description": "Final report generated by ReportAgent.",
+        "properties": {
+          "agent_results": {
+            "additionalProperties": true,
+            "title": "Agent Results",
+            "type": "object"
+          },
+          "analysis_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Analysis Limitations",
+            "type": "array"
+          },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Application Id"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ApprovalState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "approved_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved Actions",
+            "type": "array"
+          },
+          "business_impact": {
+            "default": "",
+            "title": "Business Impact",
+            "type": "string"
+          },
+          "category": {
+            "default": "Backend",
+            "title": "Category",
+            "type": "string"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "duplicate_incident_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicate Incident Ids",
+            "type": "array"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          },
+          "error_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Endpoint"
+          },
+          "error_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error File"
+          },
+          "error_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Function"
+          },
+          "error_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Layer"
+          },
+          "error_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Line"
+          },
+          "error_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Location"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Message"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Type"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_collection": {
+            "items": {
+              "$ref": "#/$defs/CollectionStatus"
+            },
+            "title": "Evidence Collection",
+            "type": "array"
+          },
+          "executed_actions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ExecutedAction"
+                }
+              ]
+            },
+            "title": "Executed Actions",
+            "type": "array"
+          },
+          "execution_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Error"
+          },
+          "execution_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Message"
+          },
+          "execution_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Status"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fingerprint"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "github": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GitHubSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/$defs/Hypothesis"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "incident_date": {
+            "default": "",
+            "title": "Incident Date",
+            "type": "string"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "incident_timestamp": {
+            "title": "Incident Timestamp",
+            "type": "string"
+          },
+          "incident_type": {
+            "title": "Incident Type",
+            "type": "string"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Evidence",
+            "type": "array"
+          },
+          "occurrence_count": {
+            "default": 1,
+            "title": "Occurrence Count",
+            "type": "integer"
+          },
+          "preventive_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Preventive Actions",
+            "type": "array"
+          },
+          "primary_evidence": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Primary Evidence",
+            "type": "array"
+          },
+          "raw_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Raw Error"
+          },
+          "recommended_actions": {
+            "items": {
+              "$ref": "#/$defs/RecommendedAction"
+            },
+            "title": "Recommended Actions",
+            "type": "array"
+          },
+          "recommended_commands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Commands",
+            "type": "array"
+          },
+          "recovery_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Actions",
+            "type": "array"
+          },
+          "related_frontend_events": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Related Frontend Events",
+            "type": "array"
+          },
+          "root_cause": {
+            "default": "",
+            "title": "Root Cause",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "supporting_findings": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Supporting Findings",
+            "type": "array"
+          },
+          "technical_explanation": {
+            "default": "",
+            "title": "Technical Explanation",
+            "type": "string"
+          },
+          "verification_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verification Actions",
+            "type": "array"
+          },
+          "verification_result": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/VerificationResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "workflow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workflow Id"
+          }
+        },
+        "required": [
+          "incident_id",
+          "generated_at",
+          "status",
+          "incident_type",
+          "component",
+          "severity",
+          "confidence",
+          "incident_timestamp"
+        ],
+        "title": "IncidentReport",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Fetch a previously generated incident report owned by the caller.",
+      "input_schema": {
+        "properties": {
+          "incident_id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Incident Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "incident_id"
+        ],
+        "title": "get_incident_reportArguments",
+        "type": "object"
+      },
+      "name": "get_incident_report",
+      "output_schema": {
+        "$defs": {
+          "ApprovalState": {
+            "properties": {
+              "action_set_hash": {
+                "title": "Action Set Hash",
+                "type": "string"
+              },
+              "action_set_version": {
+                "title": "Action Set Version",
+                "type": "integer"
+              },
+              "approval_id": {
+                "title": "Approval Id",
+                "type": "string"
+              },
+              "decided_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Decided At"
+              },
+              "decided_by": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Decided By"
+              },
+              "expires_at": {
+                "title": "Expires At",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "rejection_reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rejection Reason"
+              },
+              "requested_at": {
+                "title": "Requested At",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "workflow_id": {
+                "title": "Workflow Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "approval_id",
+              "incident_id",
+              "workflow_id",
+              "action_set_version",
+              "action_set_hash",
+              "status",
+              "requested_at",
+              "expires_at"
+            ],
+            "title": "ApprovalState",
+            "type": "object"
+          },
+          "CollectionStatus": {
+            "description": "Outcome of one evidence source for one incident.",
+            "properties": {
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Detail"
+              },
+              "item_count": {
+                "default": 0,
+                "title": "Item Count",
+                "type": "integer"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "status"
+            ],
+            "title": "CollectionStatus",
+            "type": "object"
+          },
+          "ExecutedAction": {
+            "properties": {
+              "action_id": {
+                "title": "Action Id",
+                "type": "string"
+              },
+              "completed_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Completed At"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "started_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Started At"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action_id",
+              "status"
+            ],
+            "title": "ExecutedAction",
+            "type": "object"
+          },
+          "GitHubCommit": {
+            "description": "Represents a GitHub commit related to an incident.",
+            "properties": {
+              "author": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Author"
+              },
+              "author_email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Author Email"
+              },
+              "change_before_incident_minutes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Change Before Incident Minutes"
+              },
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "pull_requests": {
+                "items": {
+                  "$ref": "#/$defs/GitHubPullRequest"
+                },
+                "title": "Pull Requests",
+                "type": "array"
+              },
+              "repository": {
+                "title": "Repository",
+                "type": "string"
+              },
+              "sha": {
+                "title": "Sha",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "url": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Url"
+              }
+            },
+            "required": [
+              "repository",
+              "sha"
+            ],
+            "title": "GitHubCommit",
+            "type": "object"
+          },
+          "GitHubPullRequest": {
+            "description": "Represents a GitHub pull request related to an incident.",
+            "properties": {
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "merged_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Merged At"
+              },
+              "number": {
+                "title": "Number",
+                "type": "integer"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "title": {
+                "default": "",
+                "title": "Title",
+                "type": "string"
+              },
+              "url": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Url"
+              },
+              "user": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "User"
+              }
+            },
+            "required": [
+              "number"
+            ],
+            "title": "GitHubPullRequest",
+            "type": "object"
+          },
+          "GitHubSummary": {
+            "description": "Aggregated GitHub evidence for the incident report.",
+            "properties": {
+              "change_before_incident_minutes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Change Before Incident Minutes"
+              },
+              "changed_files": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Changed Files",
+                "type": "array"
+              },
+              "commit_count": {
+                "default": 0,
+                "title": "Commit Count",
+                "type": "integer"
+              },
+              "correlation": {
+                "default": "NONE",
+                "title": "Correlation",
+                "type": "string"
+              },
+              "explanation": {
+                "default": "",
+                "title": "Explanation",
+                "type": "string"
+              },
+              "most_relevant_commit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GitHubCommit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "most_relevant_pr": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GitHubPullRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "pull_request_count": {
+                "default": 0,
+                "title": "Pull Request Count",
+                "type": "integer"
+              },
+              "recent_changes_detected": {
+                "default": false,
+                "title": "Recent Changes Detected",
+                "type": "boolean"
+              }
+            },
+            "title": "GitHubSummary",
+            "type": "object"
+          },
+          "Hypothesis": {
+            "description": "A possible root cause inferred from limited evidence.\n\nHypotheses are never presented as facts: ``basis`` names the observed fact\nthat suggests the possibility, and nothing is fabricated.",
+            "properties": {
+              "basis": {
+                "default": "",
+                "title": "Basis",
+                "type": "string"
+              },
+              "confidence": {
+                "default": "LOW",
+                "title": "Confidence",
+                "type": "string"
+              },
+              "statement": {
+                "title": "Statement",
+                "type": "string"
+              }
+            },
+            "required": [
+              "statement"
+            ],
+            "title": "Hypothesis",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          },
+          "RecommendedAction": {
+            "properties": {
+              "action_id": {
+                "title": "Action Id",
+                "type": "string"
+              },
+              "action_type": {
+                "default": "MANUAL",
+                "title": "Action Type",
+                "type": "string"
+              },
+              "description": {
+                "title": "Description",
+                "type": "string"
+              },
+              "executable": {
+                "default": false,
+                "title": "Executable",
+                "type": "boolean"
+              },
+              "parameters": {
+                "additionalProperties": true,
+                "title": "Parameters",
+                "type": "object"
+              },
+              "risk": {
+                "default": "MEDIUM",
+                "title": "Risk",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action_id",
+              "title",
+              "description"
+            ],
+            "title": "RecommendedAction",
+            "type": "object"
+          },
+          "VerificationResult": {
+            "properties": {
+              "details": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Details",
+                "type": "array"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "verified_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Verified At"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "title": "VerificationResult",
+            "type": "object"
+          }
+        },
+        "description": "Final report generated by ReportAgent.",
+        "properties": {
+          "agent_results": {
+            "additionalProperties": true,
+            "title": "Agent Results",
+            "type": "object"
+          },
+          "analysis_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Analysis Limitations",
+            "type": "array"
+          },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Application Id"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ApprovalState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "approved_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved Actions",
+            "type": "array"
+          },
+          "business_impact": {
+            "default": "",
+            "title": "Business Impact",
+            "type": "string"
+          },
+          "category": {
+            "default": "Backend",
+            "title": "Category",
+            "type": "string"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "duplicate_incident_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicate Incident Ids",
+            "type": "array"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          },
+          "error_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Endpoint"
+          },
+          "error_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error File"
+          },
+          "error_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Function"
+          },
+          "error_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Layer"
+          },
+          "error_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Line"
+          },
+          "error_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Location"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Message"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Type"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_collection": {
+            "items": {
+              "$ref": "#/$defs/CollectionStatus"
+            },
+            "title": "Evidence Collection",
+            "type": "array"
+          },
+          "executed_actions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ExecutedAction"
+                }
+              ]
+            },
+            "title": "Executed Actions",
+            "type": "array"
+          },
+          "execution_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Error"
+          },
+          "execution_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Message"
+          },
+          "execution_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Status"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fingerprint"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "github": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GitHubSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/$defs/Hypothesis"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "incident_date": {
+            "default": "",
+            "title": "Incident Date",
+            "type": "string"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "incident_timestamp": {
+            "title": "Incident Timestamp",
+            "type": "string"
+          },
+          "incident_type": {
+            "title": "Incident Type",
+            "type": "string"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Evidence",
+            "type": "array"
+          },
+          "occurrence_count": {
+            "default": 1,
+            "title": "Occurrence Count",
+            "type": "integer"
+          },
+          "preventive_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Preventive Actions",
+            "type": "array"
+          },
+          "primary_evidence": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Primary Evidence",
+            "type": "array"
+          },
+          "raw_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Raw Error"
+          },
+          "recommended_actions": {
+            "items": {
+              "$ref": "#/$defs/RecommendedAction"
+            },
+            "title": "Recommended Actions",
+            "type": "array"
+          },
+          "recommended_commands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Commands",
+            "type": "array"
+          },
+          "recovery_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Actions",
+            "type": "array"
+          },
+          "related_frontend_events": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Related Frontend Events",
+            "type": "array"
+          },
+          "root_cause": {
+            "default": "",
+            "title": "Root Cause",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "supporting_findings": {
+            "items": {
+              "$ref": "#/$defs/RawEvidence"
+            },
+            "title": "Supporting Findings",
+            "type": "array"
+          },
+          "technical_explanation": {
+            "default": "",
+            "title": "Technical Explanation",
+            "type": "string"
+          },
+          "verification_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verification Actions",
+            "type": "array"
+          },
+          "verification_result": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/VerificationResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "workflow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workflow Id"
+          }
+        },
+        "required": [
+          "incident_id",
+          "generated_at",
+          "status",
+          "incident_type",
+          "component",
+          "severity",
+          "confidence",
+          "incident_timestamp"
+        ],
+        "title": "IncidentReport",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Return current analysis and recovery status for an owned incident.",
+      "input_schema": {
+        "properties": {
+          "incident_id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Incident Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "incident_id"
+        ],
+        "title": "get_incident_statusArguments",
+        "type": "object"
+      },
+      "name": "get_incident_status",
+      "output_schema": {
+        "description": "Current analysis/recovery status for an incident.",
+        "properties": {
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Application Id"
+          },
+          "approval_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Status"
+          },
+          "duplicate_incident_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicate Incident Ids",
+            "type": "array"
+          },
+          "execution_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Execution Status"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Generated At"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "occurrence_count": {
+            "default": 1,
+            "title": "Occurrence Count",
+            "type": "integer"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Updated At"
+          },
+          "verification_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verification Status"
+          },
+          "workflow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workflow Id"
+          }
+        },
+        "required": [
+          "incident_id",
+          "status",
+          "phase"
+        ],
+        "title": "IncidentStatusView",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Identify the affected component from dynamic incident evidence.",
+      "input_schema": {
+        "$defs": {
+          "EvidenceBundle": {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "source_health": {
+                "additionalProperties": true,
+                "title": "Source Health",
+                "type": "object"
+              },
+              "window_end": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window End"
+              },
+              "window_start": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window Start"
+              }
+            },
+            "title": "EvidenceBundle",
+            "type": "object"
+          },
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EvidenceBundle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "title": "identify_componentArguments",
+        "type": "object"
+      },
+      "name": "identify_component",
+      "output_schema": {
+        "description": "Result produced by the Component Agent.",
+        "properties": {
+          "category": {
+            "default": "unknown",
+            "title": "Category",
+            "type": "string"
+          },
+          "component": {
+            "default": "Unknown",
+            "title": "Component",
+            "type": "string"
+          },
+          "confidence": {
+            "default": "LOW",
+            "title": "Confidence",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "explanation": {
+            "default": "",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "incident_type": {
+            "default": "No Current Incident Detected",
+            "title": "Incident Type",
+            "type": "string"
+          },
+          "severity": {
+            "default": "NONE",
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "title": "ComponentFinding",
+        "type": "object"
+      }
+    },
+    {
+      "description": "List stored incident reports for the authenticated application.",
+      "input_schema": {
+        "properties": {
+          "created_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created After"
+          },
+          "created_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created Before"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fingerprint"
+          },
+          "incident_id_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Incident Id Prefix"
+          },
+          "incident_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Incident Type"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Search"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Severity"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          }
+        },
+        "title": "list_incident_reportsArguments",
+        "type": "object"
+      },
+      "name": "list_incident_reports",
+      "output_schema": {
+        "$defs": {
+          "IncidentReportSummary": {
+            "description": "Compact report listing item for external MCP consumers.",
+            "properties": {
+              "application_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Application Id"
+              },
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Confidence"
+              },
+              "error_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error Type"
+              },
+              "fingerprint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Fingerprint"
+              },
+              "generated_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Generated At"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Incident Type"
+              },
+              "occurrence_count": {
+                "default": 1,
+                "title": "Occurrence Count",
+                "type": "integer"
+              },
+              "root_cause": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Root Cause"
+              },
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Severity"
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Status"
+              },
+              "summary": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Summary"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Title"
+              }
+            },
+            "required": [
+              "incident_id"
+            ],
+            "title": "IncidentReportSummary",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "result": {
+            "items": {
+              "$ref": "#/$defs/IncidentReportSummary"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_incident_reportsOutput",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Start a durable analysis and return immediately.\n\n    Poll ``get_incident_status`` (or receive a webhook) to know when the report\n    is ready. A repeated failure returns ``status=DEDUPLICATED`` with the\n    existing incident's ID.",
+      "input_schema": {
+        "$defs": {
+          "EvidenceBundle": {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/RawEvidence"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "source_health": {
+                "additionalProperties": true,
+                "title": "Source Health",
+                "type": "object"
+              },
+              "window_end": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window End"
+              },
+              "window_start": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Window Start"
+              }
+            },
+            "title": "EvidenceBundle",
+            "type": "object"
+          },
+          "IncidentEvent": {
+            "description": "Represents the incident that triggered the pipeline.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "event_type": {
+                "default": "unknown",
+                "title": "Event Type",
+                "type": "string"
+              },
+              "incident_id": {
+                "title": "Incident Id",
+                "type": "string"
+              },
+              "incident_timestamp": {
+                "title": "Incident Timestamp",
+                "type": "string"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "severity": {
+                "default": "UNKNOWN",
+                "title": "Severity",
+                "type": "string"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              }
+            },
+            "required": [
+              "incident_id",
+              "incident_timestamp"
+            ],
+            "title": "IncidentEvent",
+            "type": "object"
+          },
+          "RawEvidence": {
+            "description": "Represents a single raw evidence item collected from\nLoki, Prometheus, GitHub, traces, health checks, etc.",
+            "properties": {
+              "component": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Component"
+              },
+              "kind": {
+                "default": "unknown",
+                "title": "Kind",
+                "type": "string"
+              },
+              "labels": {
+                "additionalProperties": true,
+                "title": "Labels",
+                "type": "object"
+              },
+              "message": {
+                "default": "",
+                "title": "Message",
+                "type": "string"
+              },
+              "metadata": {
+                "additionalProperties": true,
+                "title": "Metadata",
+                "type": "object"
+              },
+              "source": {
+                "default": "unknown",
+                "title": "Source",
+                "type": "string"
+              },
+              "timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timestamp"
+              },
+              "value": {
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "title": "RawEvidence",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "action_set_version": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Action Set Version",
+            "type": "integer"
+          },
+          "event": {
+            "$ref": "#/$defs/IncidentEvent"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EvidenceBundle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "logql": {
+            "default": "{job=~\".+\"}",
+            "title": "Logql",
+            "type": "string"
+          },
+          "promql_queries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promql Queries"
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "title": "submit_incident_analysisArguments",
+        "type": "object"
+      },
+      "name": "submit_incident_analysis",
+      "output_schema": {
+        "description": "Result of a durable submission.\n\n``status`` is ``SUBMITTED`` for a new workflow, or ``DEDUPLICATED`` when the\nfailure matches a recent incident from the same application; ``incident_id``\nthen refers to that existing incident.",
+        "properties": {
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "SUBMITTED",
+            "title": "Status",
+            "type": "string"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "incident_id",
+          "workflow_id"
+        ],
+        "title": "IncidentWorkflowSubmission",
+        "type": "object"
+      }
+    }
+  ],
+  "transport": "streamable-http"
+}

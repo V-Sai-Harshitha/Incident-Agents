@@ -1,0 +1,66 @@
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+
+  # ----------------------------------------------------------
+  # Incident Platform API
+  # ----------------------------------------------------------
+
+  - job_name: "incident-platform-api"
+
+    metrics_path: /metrics
+
+    static_configs:
+      - targets:
+          - incident-api:8000
+        labels:
+          application: incident-platform-api
+
+
+  # ----------------------------------------------------------
+  # Incident MCP server (pipeline entry point)
+  # ----------------------------------------------------------
+
+  - job_name: "incident-mcp"
+
+    metrics_path: /metrics
+
+    static_configs:
+      - targets:
+          - incident-mcp:8001
+        labels:
+          application: incident-mcp
+
+
+  # ----------------------------------------------------------
+  # Incident worker (agent pipeline, approvals, webhooks)
+  # ----------------------------------------------------------
+
+  - job_name: "incident-worker"
+
+    metrics_path: /metrics
+
+    static_configs:
+      - targets:
+          - incident-worker:9464
+        labels:
+          application: incident-worker
+
+
+  # ----------------------------------------------------------
+  # MySQL Exporter
+  # ----------------------------------------------------------
+
+  - job_name: "mysql"
+
+    static_configs:
+      - targets:
+          - mysqld-exporter:9104
+        labels:
+          application: mysql

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request application access — Incident Platform</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 30px 16px; font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; color: #e7edf7; background: radial-gradient(circle at 75% -20%, #172a4b 0, transparent 38%), #090d15; }
+  main { width: min(100%, 520px); }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.02em; }
+  .sub { color: #91a0b8; font-size: 13px; margin: 0 0 22px; }
+  form, .done { background: #111827; border: 1px solid #263249; border-radius: 14px; padding: 24px; box-shadow: 0 8px 30px #00000033; }
+  label { display: grid; gap: 5px; margin-bottom: 14px; font-size: 12px; font-weight: 700; color: #b9c9df; }
+  input, textarea, select { border: 1px solid #263249; border-radius: 8px; padding: 10px 11px; font: inherit; font-size: 13px; color: #e7edf7; background: #0b111c; outline: none; width: 100%; }
+  input:focus, textarea:focus, select:focus { border-color: #68a7ff; box-shadow: 0 0 0 3px #68a7ff25; background: #111827; }
+  button { border: 0; border-radius: 9px; padding: 11px 16px; font: inherit; font-size: 13px; font-weight: 700; color: #07111f; background: #68a7ff; cursor: pointer; width: 100%; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .note { font-size: 11px; color: #91a0b8; margin: 12px 0 0; line-height: 1.5; }
+  .error { color: #ff6b7a; background: #351a24; border: 1px solid #713343; border-radius: 8px; padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
+  .done h2 { margin: 0 0 8px; font-size: 18px; }
+  .done p { color: #b9c9df; font-size: 13px; line-height: 1.6; }
+  .devlink { word-break: break-all; font-size: 12px; background: #0b111c; border: 1px solid #263249; border-radius: 8px; padding: 10px; margin-top: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Request application access</h1>
+  <p class="sub">Connect your application to the Incident Platform. A platform administrator reviews every request.</p>
+
+  <form id="reqForm">
+    <div class="error" id="error" hidden></div>
+    <label>Your work email<input name="email" type="email" required maxlength="320" placeholder="you@yourcompany.com"></label>
+    <label>Application name<input name="application_name" required maxlength="160" placeholder="Order Management"></label>
+    <label>What does the application do?<textarea name="description" rows="3" maxlength="2000" placeholder="Order processing service — we want incidents analyzed centrally"></textarea></label>
+    <label>Owning team<input name="owning_team" maxlength="160" placeholder="Commerce"></label>
+    <label>Contact or on-call<input name="contact" maxlength="320" placeholder="commerce-oncall@yourcompany.com"></label>
+    <label>Environment
+      <select name="environment"><option value="prod">Production</option><option value="staging">Staging</option><option value="dev" selected>Development</option></select>
+    </label>
+    <button type="submit" id="submitBtn">Submit request</button>
+    <p class="note">You will receive a confirmation email first — your request is reviewed only after you confirm it. If approved, your credentials arrive through a one-time secure link. No token is ever sent as email text.</p>
+  </form>
+
+  <div class="done" id="done" hidden>
+    <h2>Request received</h2>
+    <p id="doneMessage"></p>
+    <div class="devlink" id="devLink" hidden></div>
+  </div>
+</main>
+<script>
+const form = document.getElementById('reqForm');
+const errorBox = document.getElementById('error');
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  errorBox.hidden = true;
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  const data = Object.fromEntries(new FormData(form).entries());
+  for (const key of Object.keys(data)) if (!data[key]) delete data[key];
+  try {
+    const response = await fetch('/api/public/access-requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = body.detail;
+      throw new Error(typeof detail === 'string' ? detail : 'Request failed (' + response.status + ')');
+    }
+    form.hidden = true;
+    document.getElementById('done').hidden = false;
+    document.getElementById('doneMessage').textContent = body.message || 'Check your email for a confirmation link.';
+    if (body.dev_verification_link) {
+      const el = document.getElementById('devLink');
+      el.hidden = false;
+      el.innerHTML = 'Development mode (no email configured): <a href="' + body.dev_verification_link + '">' + body.dev_verification_link + '</a>';
+    }
+  } catch (error) {
+    errorBox.textContent = error.message;
+    errorBox.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

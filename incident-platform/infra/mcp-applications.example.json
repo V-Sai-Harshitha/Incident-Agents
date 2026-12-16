@@ -1,0 +1,38 @@
+{
+  "applications": [
+    {
+      "id": "service-a",
+      "name": "Service A",
+      "incident_id_prefix": "INC-ServiceA-",
+      "tokens": [
+        "replace-with-current-token",
+        {
+          "token": "replace-with-previous-token",
+          "expires_at": "2026-12-31T00:00:00Z"
+        }
+      ],
+      "rate_limit_per_minute": 600,
+      "webhook_url": "https://service-a.example.com/hooks/incidents",
+      "webhook_secret": "replace-with-webhook-secret",
+      "webhook_statuses": [
+        "PENDING_APPROVAL",
+        "EXECUTION_FAILED",
+        "RESOLVED"
+      ],
+      "webhook_min_severity": "MEDIUM",
+      "github_repository": "your-org/service-a",
+      "github_token": "replace-with-fine-grained-read-only-token",
+      "github_webhook_secret": "replace-with-github-webhook-secret",
+      "telemetry_key": "pk_service_a_public_identifier",
+      "telemetry_origins": [
+        "https://app.service-a.example.com"
+      ]
+    },
+    {
+      "id": "service-b",
+      "name": "Service B",
+      "incident_id_prefix": "INC-ServiceB-",
+      "token": "replace-with-service-b-token"
+    }
+  ]
+}

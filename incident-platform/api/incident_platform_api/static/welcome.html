@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Welcome — Incident Platform</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 30px 16px; font-family: ui-sans-serif, system-ui, sans-serif; color: #e7edf7; background: radial-gradient(circle at 75% -20%, #172a4b 0, transparent 38%), #090d15; }
+  main { width: min(100%, 460px); background: #111827; border: 1px solid #263249; border-radius: 14px; padding: 26px; box-shadow: 0 8px 30px #00000033; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #b9c9df; font-size: 13px; line-height: 1.6; }
+  label { display: grid; gap: 5px; margin: 14px 0; font-size: 12px; font-weight: 700; color: #b9c9df; }
+  input { border: 1px solid #263249; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 13px; color: #e7edf7; background: #0b111c; outline: none; width: 100%; }
+  input:focus { border-color: #68a7ff; box-shadow: 0 0 0 3px #68a7ff25; }
+  button { border: 0; border-radius: 9px; padding: 11px 16px; font: inherit; font-size: 13px; font-weight: 700; color: #07111f; background: #68a7ff; cursor: pointer; width: 100%; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .error { color: #ff6b7a; background: #351a24; border: 1px solid #713343; border-radius: 8px; padding: 12px 14px; font-size: 13px; }
+  .role-badge { display: inline-block; font-size: 11.5px; font-weight: 700; color: #68a7ff; background: #172033; border: 1px solid #38547a; border-radius: 999px; padding: 3px 11px; text-transform: capitalize; }
+  .note { font-size: 11px; color: #91a0b8; line-height: 1.5; margin: 12px 0 0; }
+  .signin { display: inline-block; margin-top: 14px; font-size: 13px; color: #68a7ff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="loading"><p>Checking your invitation…</p></div>
+
+  <div id="form" hidden>
+    <h1>Welcome to the Incident Platform</h1>
+    <p>You were invited to the operations portal as <span class="role-badge" id="roleBadge"></span> for <strong id="email"></strong>. Choose your name and password to activate the account.</p>
+    <form id="acceptForm">
+      <div class="error" id="error" hidden></div>
+      <label>Your name<input id="name" required maxlength="160" autocomplete="name" placeholder="Your name"></label>
+      <label>Password<input id="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <label>Confirm password<input id="confirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Re-enter your password"></label>
+      <button id="acceptBtn" type="submit">Activate my account</button>
+    </form>
+    <p class="note">This link works exactly once. The role decides what you can do: viewers read incidents, approvers also approve recovery actions, admins also manage applications and users.</p>
+  </div>
+
+  <div id="invalid" hidden>
+    <h1>Invitation unavailable</h1>
+    <div class="error" id="invalidReason"></div>
+  </div>
+
+  <div id="done" hidden>
+    <h1>Your account is ready</h1>
+    <p>You are signed in. Open the operations portal to start working.</p>
+    <a class="signin" href="/api/dashboard">Go to the portal →</a>
+  </div>
+</main>
+<script>
+const token = location.pathname.split('/').pop();
+async function load() {
+  try {
+    const response = await fetch(`/api/auth/invitations/accept/${encodeURIComponent(token)}`);
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail || 'This invitation is not valid.');
+    document.getElementById('email').textContent = body.email;
+    document.getElementById('roleBadge').textContent = body.role;
+    document.getElementById('loading').hidden = true;
+    document.getElementById('form').hidden = false;
+  } catch (error) {
+    document.getElementById('loading').hidden = true;
+    document.getElementById('invalidReason').textContent = error.message;
+    document.getElementById('invalid').hidden = false;
+  }
+}
+document.getElementById('acceptForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const errorBox = document.getElementById('error');
+  errorBox.hidden = true;
+  const password = document.getElementById('password').value;
+  if (password !== document.getElementById('confirm').value) {
+    errorBox.textContent = 'The passwords do not match.';
+    errorBox.hidden = false;
+    return;
+  }
+  const button = document.getElementById('acceptBtn');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/invitations/accept', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, name: document.getElementById('name').value, password }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail || 'Could not activate the account.');
+    localStorage.setItem('incident_demo_access_token', body.access_token);
+    document.getElementById('form').hidden = true;
+    document.getElementById('done').hidden = false;
+  } catch (error) {
+    errorBox.textContent = error.message;
+    errorBox.hidden = false;
+    button.disabled = false;
+  }
+});
+load();
+</script>
+</body>
+</html>

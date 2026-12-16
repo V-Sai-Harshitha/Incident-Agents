@@ -1,0 +1,27 @@
+{
+  "name": "@incident-platform/incident-ui",
+  "version": "0.1.0",
+  "description": "Reusable incident report dashboard for external applications",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": [
+    "src"
+  ],
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "scripts": {
+    "test": "node --test ./src/**/*.test.js"
+  },
+  "types": "./src/index.d.ts",
+  "license": "UNLICENSED"
+}

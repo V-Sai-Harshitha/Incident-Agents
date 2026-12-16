@@ -1,32 +1,130 @@
-# Python cache
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+# ============================================================
+# Python
+# ============================================================
 
-# Virtual environment
-venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
 .venv/
+venv/
 env/
 
-# Environment files
-.env
-
-# Logs
-*.log
-logs/
-
-# IDE
-.vscode/
-.idea/
-
-# OS files
-.DS_Store
-
-# Test cache
-.pytest_cache/
-
-# Build files
 *.egg-info/
 build/
 dist/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# Environment files / secrets
+# ============================================================
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+.envrc
+
+secrets/
+*.secret
+*.secrets
+
+# Certificates / private keys
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+
+# ============================================================
+# Runtime files
+# ============================================================
+
+*.log
+
+logs/
+!logs/.gitkeep
+
+incident-platform/logs/
+!incident-platform/logs/.gitkeep
+
+# ============================================================
+# Generated Incident Reports
+# ============================================================
+
+reports/
+!reports/.gitkeep
+
+incident-platform/reports/
+!incident-platform/reports/.gitkeep
+
+# ============================================================
+# Evidence snapshots
+# ============================================================
+
+incident-platform/evidence-sources/*
+!incident-platform/evidence-sources/.gitkeep
+
+# ============================================================
+# Database / monitoring secrets
+# ============================================================
+
+**/.my.cnf
+**/mysql-exporter/.my.cnf
+
+# ============================================================
+# Docker
+# ============================================================
+
+*.tar
+*.tar.gz
+
+.docker/
+
+# ============================================================
+# Node / Frontend
+# ============================================================
+
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+.vite/
+**/.vite/
+frontend/dist/
+**/dist/
+
+# ============================================================
+# IDE
+# ============================================================
+
+.vscode/
+.idea/
+
+# ============================================================
+# OS
+# ============================================================
+
+.DS_Store
+Thumbs.db
+
+# ============================================================
+# Temporary files
+# ============================================================
+
+*.swp
+*.swo
+*~
+.tmp/
+tmp/
+# Local database backups
+incident-platform/backups/

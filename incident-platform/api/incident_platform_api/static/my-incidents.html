@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>My incidents — Incident Platform</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: ui-sans-serif, system-ui, sans-serif; color: #e7edf7; background: radial-gradient(circle at 75% -20%, #172a4b 0, transparent 38%), #090d15; }
+  .center { min-height: 100vh; display: grid; place-items: center; padding: 30px 16px; }
+  .card { width: min(100%, 460px); background: #111827; border: 1px solid #263249; border-radius: 14px; padding: 26px; box-shadow: 0 8px 30px #00000033; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.02em; }
+  p { color: #b9c9df; font-size: 13px; line-height: 1.6; }
+  label { display: grid; gap: 5px; margin: 14px 0; font-size: 12px; font-weight: 700; color: #b9c9df; }
+  input, select { border: 1px solid #263249; border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 13px; color: #e7edf7; background: #0b111c; outline: none; }
+  input:focus, select:focus { border-color: #68a7ff; box-shadow: 0 0 0 3px #68a7ff25; background: #111827; }
+  button { border: 0; border-radius: 9px; padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 700; color: #07111f; background: #68a7ff; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: wait; }
+  button.ghost { color: #68a7ff; background: #172033; border: 1px solid #263249; font-weight: 600; }
+  .wide { width: 100%; }
+  .error { color: #ff6b7a; background: #351a24; border: 1px solid #713343; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+  .info { color: #68a7ff; background: #172033; border: 1px solid #38547a; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+  .devlink { word-break: break-all; font-size: 12px; margin-top: 10px; }
+  .note { font-size: 11px; color: #91a0b8; line-height: 1.5; margin: 12px 0 0; }
+
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 24px; background: #111827; border-bottom: 1px solid #263249; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .who { margin-left: auto; color: #b9c9df; font-size: 12px; }
+  .workspace { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 18px; padding: 18px 24px; max-width: 1500px; margin: 0 auto; }
+  .panel { background: #111827; border: 1px solid #263249; border-radius: 12px; min-width: 0; }
+  .panel-head { padding: 12px 14px; border-bottom: 1px solid #263249; display: grid; gap: 8px; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .filters input { grid-column: 1 / -1; }
+  .filters select, .filters input { min-width: 0; width: 100%; }
+  .count { font-size: 11px; color: #91a0b8; }
+  .list { padding: 6px; max-height: calc(100vh - 230px); overflow: auto; }
+  .item { display: block; width: 100%; text-align: left; background: transparent; color: inherit; border: 1px solid transparent; border-radius: 9px; padding: 10px 11px; margin-bottom: 3px; font-weight: 400; }
+  .item:hover { background: #172033; }
+  .item.active { background: #1d2a40; border-color: #38547a; }
+  .item .id { font: 600 11px ui-monospace, monospace; color: #68a7ff; }
+  .item .msg { font-size: 13px; margin: 3px 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .item .meta { font-size: 11px; color: #91a0b8; }
+  .detail { padding: 20px; }
+  .detail h2 { margin: 2px 0 8px; font: 600 19px ui-monospace, monospace; overflow-wrap: anywhere; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11px; border-radius: 999px; padding: 3px 9px; background: #172033; color: #68a7ff; border: 1px solid #263249; }
+  .sev-critical, .sev-high { background: #351a24; color: #ff6b7a; border-color: #713343; }
+  .sev-medium { background: #33270f; color: #f5b94c; border-color: #7a5a1d; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .box { border: 1px solid #263249; border-radius: 10px; padding: 14px; min-width: 0; }
+  .box.full { grid-column: 1 / -1; }
+  .box.root { border-left: 3px solid #ff6b7a; }
+  .box h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #91a0b8; }
+  .box p { margin: 0; color: #e7edf7; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .box ol, .box ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+  .box li + li { margin-top: 5px; }
+  dl.rows { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; font-size: 13px; }
+  dl.rows dt { color: #91a0b8; } dl.rows dd { margin: 0; overflow-wrap: anywhere; }
+  .approval { margin-top: 14px; border: 1px solid #38547a; background: #172033; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+  .empty { padding: 40px 20px; text-align: center; color: #91a0b8; font-size: 13px; }
+  .basis { color: #91a0b8; font-size: 12px; }
+  .tabs { display: flex; gap: 4px; background: #172033; border: 1px solid #263249; border-radius: 10px; padding: 3px; }
+  .tab { background: transparent; color: #b9c9df; font-weight: 600; padding: 7px 14px; border-radius: 7px; }
+  .tab.active { background: #1d2a40; color: #68a7ff; box-shadow: 0 1px 3px #0000004d; }
+  .creds { max-width: 920px; margin: 0 auto; padding: 18px 24px 40px; display: grid; gap: 16px; }
+  .creds .panel { padding: 20px 22px; }
+  .creds h2 { font-size: 15px; margin: 0 0 4px; }
+  .creds .lead { margin: 0 0 14px; font-size: 13px; }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 9px 16px; margin: 0; font-size: 13px; align-items: center; }
+  .kv dt { color: #91a0b8; } .kv dd { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+  code.val { background: #0b111c; border: 1px solid #263249; border-radius: 6px; padding: 3px 7px; font-size: 12px; }
+  .mini { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+  .hint { font-size: 12px; color: #91a0b8; margin: 12px 0 0; line-height: 1.5; }
+  table.tokens { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.tokens th { text-align: left; color: #91a0b8; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 0 10px 8px 0; border-bottom: 1px solid #263249; }
+  table.tokens td { padding: 9px 10px 9px 0; border-bottom: 1px solid #1d2a40; vertical-align: top; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; border: 1px solid; text-transform: capitalize; }
+  .b-active, .b-completed { color: #52c788; background: #14232e; border-color: #2c4a3b; }
+  .b-expired, .b-superseded { color: #91a0b8; background: #172033; border-color: #263249; }
+  .b-revoked, .b-rejected { color: #ff6b7a; background: #351a24; border-color: #713343; }
+  .b-link_sent, .b-awaiting_approval { color: #f5b94c; background: #33270f; border-color: #7a5a1d; }
+  .warnbox { font-size: 12.5px; color: #ffd0d5; background: #351a24; border: 1px solid #713343; border-radius: 9px; padding: 12px 14px; margin: 0 0 14px; line-height: 1.6; }
+  .warnbox strong { display: block; margin-bottom: 3px; }
+  .policy { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+  .pill { font-size: 11.5px; color: #68a7ff; background: #172033; border: 1px solid #38547a; border-radius: 999px; padding: 4px 10px; }
+  .pill.warn { color: #f5b94c; background: #33270f; border-color: #7a5a1d; }
+  .actions-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .result { margin-top: 14px; }
+  .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .history li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; border: 1px solid #1d2a40; border-radius: 9px; padding: 9px 12px; }
+  .history .when { color: #91a0b8; margin-left: auto; font-size: 11.5px; }
+  .steps { margin: 0 0 14px; padding-left: 18px; font-size: 12.5px; color: #b9c9df; line-height: 1.7; }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) { .kv { grid-template-columns: 1fr; gap: 2px 0; } .kv dd { margin-bottom: 8px; } .creds { padding: 12px; } .workspace { grid-template-columns: 1fr; padding: 12px; } .grid { grid-template-columns: 1fr; } .list { max-height: 320px; } }
+</style>
+</head>
+<body>
+
+<div class="center" id="signInView" hidden>
+  <div class="card">
+    <h1>My incidents</h1>
+    <p>See the incidents and analysis reports for the application your team connected to the Incident Platform. Use the email address you used to request access.</p>
+    <form id="emailForm">
+      <div class="error" id="emailError" hidden></div>
+      <label>Work email<input name="email" type="email" required maxlength="320" autocomplete="email" placeholder="you@yourcompany.com"></label>
+      <button class="wide" id="emailBtn" type="submit">Email me a sign-in link</button>
+    </form>
+    <div class="info" id="emailSent" hidden></div>
+    <p class="note">No password is needed. The link works once and expires after a few minutes. You only see your own application's incidents, read-only.</p>
+  </div>
+</div>
+
+<div class="center" id="linkView" hidden>
+  <div class="card">
+    <h1>Sign in</h1>
+    <p>Continue to view your application's incidents. This link works once.</p>
+    <div class="error" id="linkError" hidden></div>
+    <button class="wide" id="linkBtn" type="button">Continue to my incidents</button>
+    <p class="note"><a href="/my-incidents">Request a new link</a></p>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <header>
+    <h1>My incidents</h1>
+    <select id="appSelect" aria-label="Application"></select>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab active" id="tabIncidents" type="button" role="tab" aria-selected="true">Incidents</button>
+      <button class="tab" id="tabCreds" type="button" role="tab" aria-selected="false">Credentials</button>
+    </nav>
+    <span class="who" id="who"></span>
+    <button class="ghost" id="signOutBtn" type="button">Sign out</button>
+  </header>
+  <div class="workspace">
+    <section class="panel">
+      <div class="panel-head">
+        <div class="filters">
+          <input id="search" type="search" placeholder="Search ID, summary, root cause">
+          <select id="statusFilter"><option value="">Any status</option><option>PENDING_APPROVAL</option><option>APPROVED</option><option>REJECTED</option><option>EXPIRED</option><option>RESOLVED</option><option>SUCCESS</option></select>
+          <select id="severityFilter"><option value="">Any severity</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+        </div>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+    <section class="panel"><div class="detail" id="detail"><div class="empty">Select an incident to see its report.</div></div></section>
+  </div>
+
+  <div class="creds" id="credsView" hidden>
+    <section class="panel">
+      <h2>Connection details</h2>
+      <p class="lead">Put these into your application's secret store or <code>.env</code>. Only the token is secret.</p>
+      <dl class="kv" id="connection"></dl>
+      <p class="hint">If your application runs in Docker on the same machine as a local platform, use <code>host.docker.internal</code> instead of <code>127.0.0.1</code> in the MCP URL.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Tokens</h2>
+      <p class="lead">Only the first characters are shown. Full tokens are never stored by the platform and cannot be displayed again.</p>
+      <div id="tokens"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Get a new token</h2>
+      <p class="lead">Use this if your token has expired, is lost, or may have leaked. Permissions and the incident ID prefix stay the same.</p>
+      <ol class="steps">
+        <li>We email a one-time link to <strong id="credsEmail"></strong>.</li>
+        <li>Open it, click <strong>Reveal</strong>, and put the new token into your application straight away.</li>
+      </ol>
+      <form id="reissueForm">
+        <div class="warnbox">
+          <strong>Your current tokens stop working the moment you reveal the new one.</strong>
+          Your application pauses reporting until you install the new token, so plan to update it promptly. Tokens that have already expired are unaffected.
+        </div>
+        <div class="policy" id="policy"></div>
+        <div class="actions-row">
+          <button id="reissueBtn" type="submit" disabled>Email me a one-time link</button>
+        </div>
+        <div class="error result" id="reissueError" hidden></div>
+        <div class="info result" id="reissueResult" hidden></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Recent token requests</h2>
+      <ul class="history" id="history"></ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const KEY = 'incidentViewerSession';
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const state = { applications: [], appId: null, selected: null, timer: null, tab: 'incidents', email: '' };
+
+function show(view) { for (const id of ['signInView', 'linkView', 'appView']) $(id).hidden = id !== view; }
+
+async function call(path, { anonymous = false, ...options } = {}) {
+  const token = anonymous ? null : sessionStorage.getItem(KEY);
+  const headers = { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) };
+  const response = await fetch(path, { ...options, headers });
+  const body = await response.json().catch(() => ({}));
+  if (response.status === 401 && token) { sessionStorage.removeItem(KEY); signedOut(typeof body.detail === 'string' ? body.detail : ''); throw new Error('signed out'); }
+  if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Request failed (' + response.status + ')');
+  return body;
+}
+
+function signedOut(message) {
+  show('signInView');
+  $('emailForm').hidden = false;
+  $('emailSent').hidden = true;
+  $('emailError').hidden = !message;
+  $('emailError').textContent = message || '';
+}
+
+$('emailForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('emailBtn').disabled = true;
+  $('emailError').hidden = true;
+  try {
+    const body = await call('/api/viewer/sign-in-link', { anonymous: true, method: 'POST', body: JSON.stringify({ email: new FormData(event.target).get('email') }) });
+    $('emailForm').hidden = true;
+    const sent = $('emailSent');
+    sent.hidden = false;
+    sent.textContent = body.message;
+    if (body.dev_sign_in_link) {
+      const dev = document.createElement('div');
+      dev.className = 'devlink';
+      dev.append('Development mode (no email configured): ');
+      const link = document.createElement('a');
+      link.href = body.dev_sign_in_link;
+      link.textContent = body.dev_sign_in_link;
+      dev.append(link);
+      sent.append(dev);
+    }
+  } catch (error) {
+    $('emailError').textContent = error.message;
+    $('emailError').hidden = false;
+  } finally { $('emailBtn').disabled = false; }
+});
+
+$('linkBtn').addEventListener('click', async () => {
+  if ($('linkBtn').disabled) return;
+  $('linkBtn').disabled = true;
+  $('linkError').hidden = true;
+  const token = location.pathname.split('/').filter(Boolean).pop();
+  try {
+    const body = await call('/api/viewer/sessions', { anonymous: true, method: 'POST', body: JSON.stringify({ token }) });
+    sessionStorage.setItem(KEY, body.access_token);
+    history.replaceState(null, '', '/my-incidents');
+    await start();
+  } catch (error) {
+    $('linkError').textContent = error.message;
+    $('linkError').hidden = false;
+    $('linkBtn').disabled = false;
+  }
+});
+
+$('signOutBtn').addEventListener('click', async () => {
+  try { await call('/api/viewer/sign-out', { method: 'POST' }); } catch {}
+  sessionStorage.removeItem(KEY);
+  signedOut('You are signed out.');
+});
+
+$('appSelect').addEventListener('change', (event) => { state.appId = event.target.value; state.selected = null; renderEmptyDetail(); loadList(); if (state.tab === 'creds') loadCredentials(); });
+for (const id of ['statusFilter', 'severityFilter']) $(id).addEventListener('change', loadList);
+$('search').addEventListener('input', () => { clearTimeout(state.timer); state.timer = setTimeout(loadList, 300); });
+
+async function start() {
+  const me = await call('/api/viewer/me');
+  state.applications = me.applications;
+  show('appView');
+  state.email = me.email;
+  $('who').textContent = me.email;
+  if (!me.applications.length) {
+    $('appSelect').hidden = true;
+    $('list').innerHTML = "<div class='empty'>No active application is linked to this email.</div>";
+    return;
+  }
+  $('appSelect').innerHTML = me.applications.map((app) => `<option value="${esc(app.id)}">${esc(app.name)}${app.environment ? ' · ' + esc(app.environment) : ''}</option>`).join('');
+  $('appSelect').hidden = false;
+  state.appId = me.applications[0].id;
+  await loadList();
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  $('tabIncidents').classList.toggle('active', tab === 'incidents');
+  $('tabCreds').classList.toggle('active', tab === 'creds');
+  $('tabIncidents').setAttribute('aria-selected', String(tab === 'incidents'));
+  $('tabCreds').setAttribute('aria-selected', String(tab === 'creds'));
+  document.querySelector('.workspace').hidden = tab !== 'incidents';
+  $('credsView').hidden = tab !== 'creds';
+  if (tab === 'creds') loadCredentials();
+}
+$('tabIncidents').addEventListener('click', () => setTab('incidents'));
+$('tabCreds').addEventListener('click', () => setTab('creds'));
+
+const fmt = (value) => value ? new Date(String(value).match(/Z|[+-]\d\d:\d\d$/) ? value : value + 'Z').toLocaleString() : '—';
+const STATUS_TEXT = { awaiting_approval: 'Waiting for approval', link_sent: 'Link emailed', completed: 'Completed', rejected: 'Rejected', superseded: 'Replaced', expired: 'Link expired' };
+
+function copyButton(value) {
+  return `<button class="ghost mini" type="button" data-copy="${esc(value)}">Copy</button>`;
+}
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-copy]');
+  if (!button) return;
+  try { await navigator.clipboard.writeText(button.dataset.copy); } catch {}
+  button.textContent = 'Copied';
+  setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+});
+
+async function loadCredentials() {
+  if (!state.appId) return;
+  $('credsEmail').textContent = state.email;
+  try {
+    const body = await call(`/api/viewer/applications/${encodeURIComponent(state.appId)}/credentials`);
+    const app = body.application;
+    $('connection').innerHTML = `
+      <dt>Application</dt><dd>${esc(app.name)}${app.environment ? ` <span class="pill">${esc(app.environment)}</span>` : ''}</dd>
+      <dt>Application ID</dt><dd><code class="val">${esc(app.id)}</code></dd>
+      <dt>MCP URL</dt><dd><code class="val">${esc(body.mcp_url)}</code>${copyButton(body.mcp_url)}</dd>
+      <dt>Incident ID prefix</dt><dd><code class="val">${esc(app.incident_id_prefix)}</code>${copyButton(app.incident_id_prefix)}</dd>
+      <dt>Permissions</dt><dd>${(app.permissions || []).map((p) => `<span class="pill">${esc(p)}</span>`).join('')}</dd>`;
+    $('tokens').innerHTML = body.tokens.length ? `<table class="tokens"><thead><tr><th>Token</th><th>Status</th><th>Created</th><th>Expires</th><th>Last used</th></tr></thead><tbody>${
+      body.tokens.map((t) => `<tr><td><code class="val">${esc(t.token_prefix)}…</code><div class="count">${esc(t.name)}</div></td><td><span class="badge b-${esc(t.status)}">${esc(t.status)}</span></td><td>${esc(fmt(t.created_at))}</td><td>${t.expires_at ? esc(fmt(t.expires_at)) : 'never'}</td><td>${t.last_used_at ? esc(fmt(t.last_used_at)) : '<span class="count">not used yet</span>'}</td></tr>`).join('')
+    }</tbody></table>` : "<div class='empty' style='padding:16px'>No tokens yet.</div>";
+    renderPolicy(body.policy);
+    $('history').innerHTML = body.reissues.length ? body.reissues.map((r) => `<li>
+        <span class="badge b-${esc(r.status)}">${esc(STATUS_TEXT[r.status] || r.status)}</span>
+        <span>Token replacement</span>
+        ${r.new_token_prefix ? `<span>→ <code class="val">${esc(r.new_token_prefix)}…</code></span>` : ''}
+        ${r.decision_reason ? `<span class="count">Reason: ${esc(r.decision_reason)}</span>` : ''}
+        <span class="when">${esc(fmt(r.requested_at))}</span></li>`).join('') : "<li class='count'>No requests yet.</li>";
+  } catch (error) {
+    if (error.message !== 'signed out') $('connection').innerHTML = `<dd class="error">${esc(error.message)}</dd>`;
+  }
+}
+
+function renderPolicy(policy) {
+  state.policy = policy;
+  $('policy').innerHTML = [
+    policy.approval_required
+      ? `<span class="pill warn">Production: the platform team approves first</span>`
+      : `<span class="pill">No approval needed</span>`,
+    `<span class="pill">Link valid ${policy.link_ttl_hours} hours, works once</span>`,
+    `<span class="pill${policy.remaining_today ? '' : ' warn'}">${policy.remaining_today} of ${policy.daily_limit} requests left today</span>`,
+  ].join('');
+  updateReissueButton();
+}
+
+function updateReissueButton() {
+  const remaining = state.policy ? state.policy.remaining_today : 0;
+  $('reissueBtn').disabled = !remaining;
+  $('reissueBtn').textContent = state.policy && state.policy.approval_required ? 'Request a new token' : 'Email me a one-time link';
+}
+
+$('reissueForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('reissueBtn').disabled = true;
+  $('reissueError').hidden = true;
+  $('reissueResult').hidden = true;
+  try {
+    const body = await call(`/api/viewer/applications/${encodeURIComponent(state.appId)}/token-reissues`, { method: 'POST' });
+    const result = $('reissueResult');
+    result.textContent = body.message;
+    if (body.dev_retrieval_link) {
+      const dev = document.createElement('div');
+      dev.className = 'devlink';
+      dev.append('Development mode (no email configured): ');
+      const link = document.createElement('a');
+      link.href = body.dev_retrieval_link;
+      link.textContent = body.dev_retrieval_link;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      dev.append(link);
+      result.append(dev);
+    }
+    result.hidden = false;
+    await loadCredentials();
+  } catch (error) {
+    if (error.message !== 'signed out') { $('reissueError').textContent = error.message; $('reissueError').hidden = false; }
+    updateReissueButton();
+  }
+});
+
+function renderEmptyDetail() { $('detail').innerHTML = "<div class='empty'>Select an incident to see its report.</div>"; }
+
+async function loadList() {
+  if (!state.appId) return;
+  const params = new URLSearchParams({ limit: '100' });
+  if ($('search').value.trim()) params.set('search', $('search').value.trim().toLowerCase());
+  if ($('statusFilter').value) params.set('status', $('statusFilter').value);
+  if ($('severityFilter').value) params.set('severity', $('severityFilter').value);
+  try {
+    const body = await call(`/api/viewer/applications/${encodeURIComponent(state.appId)}/incidents?${params}`);
+    const items = body.incidents;
+    $('count').textContent = `${items.length} incident${items.length === 1 ? '' : 's'} · prefix ${body.application.incident_id_prefix}`;
+    $('list').innerHTML = items.length ? items.map((item) => `
+      <button class="item${item.incident_id === state.selected ? ' active' : ''}" data-id="${esc(item.incident_id)}">
+        <div class="id">${esc(item.incident_id)}</div>
+        <div class="msg">${esc(item.summary || item.incident_type || 'No summary yet')}</div>
+        <div class="meta">${esc(item.severity || 'UNKNOWN')} · ${esc(String(item.status || '').replaceAll('_', ' '))} · ${item.generated_at ? esc(new Date(item.generated_at).toLocaleString()) : ''}</div>
+      </button>`).join('') : "<div class='empty'>No incidents match. When your application reports an error, it appears here.</div>";
+    for (const button of $('list').querySelectorAll('.item')) button.addEventListener('click', () => openIncident(button.dataset.id));
+  } catch (error) {
+    if (error.message !== 'signed out') $('list').innerHTML = `<div class='empty'>${esc(error.message)}</div>`;
+  }
+}
+
+function list(items) { return items && items.length ? `<ol>${items.map((x) => `<li>${esc(typeof x === 'string' ? x : JSON.stringify(x))}</li>`).join('')}</ol>` : ''; }
+function rows(pairs) { const shown = pairs.filter(([, v]) => v !== null && v !== undefined && v !== ''); return shown.length ? `<dl class="rows">${shown.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''; }
+function box(title, html, extra = '') { return html ? `<article class="box ${extra}"><h3>${esc(title)}</h3>${html}</article>` : ''; }
+function para(text) { return text ? `<p>${esc(text)}</p>` : ''; }
+
+async function openIncident(id) {
+  state.selected = id;
+  for (const button of $('list').querySelectorAll('.item')) button.classList.toggle('active', button.dataset.id === id);
+  $('detail').innerHTML = "<div class='empty'>Loading report…</div>";
+  try {
+    const { report: r, approval: a } = await call(`/api/viewer/applications/${encodeURIComponent(state.appId)}/incidents/${encodeURIComponent(id)}`);
+    const sev = String(r.severity || 'unknown').toLowerCase();
+    const approval = a ? `<div class="approval"><strong>Approval:</strong> ${esc(String(a.status).replaceAll('_', ' '))}${a.decided_at ? ' · decided ' + esc(new Date(a.decided_at).toLocaleString()) : (a.expires_at ? ' · awaiting decision until ' + esc(new Date(a.expires_at).toLocaleString()) : '')}${a.rejection_reason ? `<br><strong>Reason:</strong> ${esc(a.rejection_reason)}` : ''}${a.execution_status ? `<br><strong>Execution:</strong> ${esc(a.execution_status)}` : ''}${a.verification_status ? ` · <strong>Verification:</strong> ${esc(a.verification_status)}` : ''}</div>` : '';
+    const hypotheses = (r.hypotheses || []).length ? `<ul>${r.hypotheses.map((h) => `<li>${esc(h.statement)}${h.basis ? `<div class="basis">Based on: ${esc(h.basis)}</div>` : ''}</li>`).join('')}</ul>` : '';
+    const collection = (r.evidence_collection || []).length ? rows(r.evidence_collection.map((c) => [c.source, `${c.status}${c.item_count ? ` (${c.item_count})` : ''}`])) : '';
+    $('detail').innerHTML = `
+      <div class="count">Incident</div>
+      <h2>${esc(r.incident_id)}</h2>
+      <div class="chips">
+        <span class="chip sev-${esc(sev)}">Severity: ${esc(r.severity || 'unknown')}</span>
+        <span class="chip">Status: ${esc(String(r.status || '').replaceAll('_', ' '))}</span>
+        ${r.category ? `<span class="chip">${esc(r.category)}</span>` : ''}
+        ${r.occurrence_count > 1 ? `<span class="chip">Seen ${esc(r.occurrence_count)}×</span>` : ''}
+      </div>
+      ${approval}
+      <div class="grid">
+        ${box('What happened', para(r.summary) + rows([['Component', r.component], ['Endpoint', r.error_endpoint], ['Reported', r.generated_at ? new Date(r.generated_at).toLocaleString() : '']]))}
+        ${box('Error', rows([['Type', r.error_type], ['Message', r.error_message], ['File', r.error_file], ['Line', r.error_line], ['Function', r.error_function]]))}
+        ${box('Root cause', para(r.root_cause), 'full root')}
+        ${box('Recommended recovery', list(r.recovery_actions))}
+        ${box('Business impact', para(r.business_impact))}
+        ${box('Verification', list(r.verification_actions))}
+        ${box('Prevention', list(r.preventive_actions))}
+        ${box('Possible causes (not confirmed)', hypotheses, 'full')}
+        ${box('Technical explanation', para(r.technical_explanation), 'full')}
+        ${box('Analysis limitations', list(r.analysis_limitations))}
+        ${box('Evidence sources', collection)}
+      </div>`;
+  } catch (error) {
+    if (error.message !== 'signed out') $('detail').innerHTML = `<div class='empty'>${esc(error.message)}</div>`;
+  }
+}
+
+if (location.pathname.startsWith('/my-incidents/sign-in/') && !sessionStorage.getItem(KEY)) show('linkView');
+else if (location.pathname.startsWith('/my-incidents/sign-in/')) { history.replaceState(null, '', '/my-incidents'); start().catch((error) => { if (error.message !== 'signed out') signedOut(error.message); }); }
+else if (sessionStorage.getItem(KEY)) start().catch((error) => { if (error.message !== 'signed out') signedOut(error.message); });
+else signedOut('');
+</script>
+</body>
+</html>
